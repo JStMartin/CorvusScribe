@@ -13,6 +13,7 @@ from corvus.models import Provider
 SHARED = Path(__file__).resolve().parents[2] / "media-tools" / "scripts"
 sys.path.insert(0, str(SHARED))
 from media import probe
+from reading_transcript import reading_copy
 from subtitles import read_local_cues
 from transcript import stamp
 
@@ -56,7 +57,10 @@ def transcribe(media):
         try:
             os.link(staged.name, output)
         except FileExistsError:
-            if output.is_symlink() or not output.is_file() or output.read_bytes() != content:
+            expected = [content]
+            if media.parent.name == media.stem and media.with_suffix(".vtt").is_file() and media.with_suffix(".srt").is_file():
+                expected.append(reading_copy(content.decode()).encode())
+            if output.is_symlink() or not output.is_file() or output.read_bytes() not in expected:
                 raise ValueError(f"Different transcript already exists: {output}") from None
     print(f"{len(rows)} timed segments. Transcript: {output}", flush=True)
     # Analytics is read-only and its availability does not determine delivery.
