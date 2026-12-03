@@ -14,6 +14,11 @@ final class DropView: NSView {
 final class Controller: NSObject, NSApplicationDelegate {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 210),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+    let clean: NSButton = {
+        let button = NSButton(checkboxWithTitle: "Remove uh and um from transcript", target: nil, action: nil)
+        button.state = .on
+        return button
+    }()
     let status = NSTextField(wrappingLabelWithString: "Uses ElevenLabs credits. Saves TXT, SRT and VTT beside your file.")
     let choose = NSButton()
     var working = false
@@ -32,7 +37,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         choose.action = #selector(pick)
         status.alignment = .center
         status.maximumNumberOfLines = 3
-        let stack = NSStackView(views: [title, choose, status])
+        let stack = NSStackView(views: [title, clean, choose, status])
         stack.orientation = .vertical
         stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -58,12 +63,14 @@ final class Controller: NSObject, NSApplicationDelegate {
     func start(_ url: URL) {
         guard !working else { NSSound.beep(); return }
         working = true
+        let arguments = ["file", url.path] + (clean.state == .on ? [] : ["--verbatim"])
+        clean.isEnabled = false
         choose.isEnabled = false
         status.stringValue = "Transcribing " + url.lastPathComponent + "…"
         DispatchQueue.global(qos: .userInitiated).async {
             let process = Process()
             process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/transcribe")
-            process.arguments = ["file", url.path]
+            process.arguments = arguments
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe
@@ -76,6 +83,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             } catch { message = error.localizedDescription }
             DispatchQueue.main.async {
                 self.working = false
+                self.clean.isEnabled = true
                 self.choose.isEnabled = true
                 self.status.stringValue = message
             }

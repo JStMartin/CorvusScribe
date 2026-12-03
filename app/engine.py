@@ -51,7 +51,7 @@ def publish(path, data):
         os.link(staged.name, path)
 
 
-def transcribe(path, intake_only):
+def transcribe(path, intake_only, verbatim=False):
     path = path.expanduser().resolve(strict=True)
     facts = probe(path)
     tracks = [s for s in facts["streams"] if s["codec_type"] == "audio"]
@@ -67,7 +67,7 @@ def transcribe(path, intake_only):
     call.mkdir(exist_ok=True)
     marker = call / "scribe-submitted.json"
     response = intake / "scribe-response.json"
-    txt = path.with_name(path.stem + "_Transcript.txt")
+    txt = path.with_name(path.stem + ("_Transcript_Verbatim.txt" if verbatim else "_Transcript.txt"))
     srt = intake / "transcript.srt"
     with (job / "intake.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -114,9 +114,12 @@ def transcribe(path, intake_only):
         cues = read_local_cues(srt,Decimal(str(duration)).quantize(Decimal(".001")))
         text = "\n\n".join(f"[{stamp(a)}] {body}" for a,b,body in cues)+"\n"
         files = {path.with_suffix(ext): value for ext,value in subtitle_files(cues).items()}
-        files[txt] = text
-        if path.parent.name == path.stem and txt.is_file() and txt.read_text() == reading_copy(text):
-            files[txt] = reading_copy(text)
+        files[txt] = text if verbatim else reading_copy(text)
+        # Keep an older verbatim TXT intact when converting a legacy standalone delivery.
+        if not verbatim and text != files[txt] and txt.is_file() and txt.read_bytes() == text.encode():
+            cleaned = txt.with_name(path.stem + "_Transcript_Clean.txt")
+            files[cleaned] = files.pop(txt)
+            txt = cleaned
         for target,value in files.items():
             if target.exists() and target.read_bytes() != value.encode():
                 raise ValueError(f"A different file already exists: {target.name}")
@@ -129,6 +132,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action",choices=("file","intake","usage"))
     parser.add_argument("path",type=Path)
+    parser.add_argument("--verbatim", action="store_true", help="Keep spoken fillers in the TXT")
     args = parser.parse_args()
     os.umask(0o077)
     os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
@@ -137,6 +141,6 @@ if __name__ == "__main__":
             from usage import check
             check(args.path)
         else:
-            print(transcribe(args.path,args.action=="intake"))
+            print(transcribe(args.path,args.action=="intake", args.verbatim))
     except (ValueError,OSError,KeyError,subprocess.SubprocessError) as error:
         sys.exit(str(error))
