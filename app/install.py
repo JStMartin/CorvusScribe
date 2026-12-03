@@ -1,0 +1,43 @@
+"""Build the standalone Mac application using the local Xcode command-line tools."""
+
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import tempfile
+
+source = Path(__file__).resolve().parent
+helpers = source.parents[1] / "media-tools/scripts"
+destination = Path.home() / "Applications/Transcriber.app"
+with tempfile.TemporaryDirectory(dir=destination.parent) as work:
+    bundle = Path(work) / destination.name
+    contents = bundle / "Contents"
+    binaries = contents / "MacOS"
+    resources = contents / "Resources"
+    binaries.mkdir(parents=True)
+    resources.mkdir()
+    for name in ("audio_upload", "engine", "render_scribe", "usage"):
+        shutil.copy2(source / (name + ".py"), resources)
+    for name in ("subtitles", "media", "reading_transcript", "transcript"):
+        shutil.copy2(helpers / (name + ".py"), resources)
+    shutil.copy2(source / "transcribe", resources)
+    subprocess.run(["swiftc", str(source / "main.swift"), "-o", str(binaries / "Transcriber")], check=True)
+    identifier = "io.github.JStMartin.CorvusScribe"
+    info = dict(CFBundleName="Transcriber", CFBundleIdentifier=identifier, CFBundleExecutable="Transcriber",
+                CFBundlePackageType="APPL", CFBundleVersion="1", CFBundleShortVersionString="1.0",
+                NSHighResolutionCapable=True, CFBundleDocumentTypes=[dict(CFBundleTypeName="Audio or Video",
+                CFBundleTypeRole="Viewer", LSHandlerRank="Alternate", LSItemContentTypes=["public.audio","public.movie"])])
+    (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+    subprocess.run(["codesign","--force","--sign","-",str(bundle)],check=True)
+    previous = Path(work) / "previous.app"
+    if destination.exists():
+        if plistlib.loads((destination / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"] != identifier:
+            raise ValueError("An unrelated Transcriber.app already exists.")
+        destination.rename(previous)
+    try:
+        bundle.rename(destination)
+    except OSError:
+        if previous.exists():
+            previous.rename(destination)
+        raise
+print(destination)
