@@ -9,7 +9,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("media", type=Path)
     media = parser.parse_args().media.expanduser().resolve(strict=True)
-    app = Path.home() / "Applications/Transcriber.app/Contents/Resources/transcribe"
+    app = Path.home() / "Applications/Corvus Scribe.app/Contents/Resources/transcribe"
     os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
     duration = Decimal(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
         "format=duration", "-of", "default=nw=1:nk=1", media], text=True).strip())

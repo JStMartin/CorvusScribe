@@ -1,4 +1,4 @@
-"""Transcriber CLI. Direct batch Scribe submission and local file delivery."""
+"""Corvus Scribe CLI. Direct batch Scribe submission and local file delivery."""
 import argparse
 import fcntl
 import hashlib

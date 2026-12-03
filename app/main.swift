@@ -24,7 +24,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var working = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        window.title = "Transcriber"
+        window.title = "Corvus Scribe"
         let view = DropView()
         view.registerForDraggedTypes([.fileURL])
         view.accept = { [weak self] in self?.start($0) }
@@ -96,7 +96,7 @@ let menu = NSMenu()
 let item = NSMenuItem()
 menu.addItem(item)
 let submenu = NSMenu()
-submenu.addItem(withTitle: "Quit Transcriber", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+submenu.addItem(withTitle: "Quit Corvus Scribe", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 item.submenu = submenu
 app.mainMenu = menu
 let controller = Controller()

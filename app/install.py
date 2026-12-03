@@ -7,8 +7,8 @@ import subprocess
 import tempfile
 
 source = Path(__file__).resolve().parent
-helpers = source.parents[1] / "media-tools/scripts"
-destination = Path.home() / "Applications/Transcriber.app"
+helpers = source / "helpers"
+destination = Path.home() / "Applications/Corvus Scribe.app"
 with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     bundle = Path(work) / destination.name
     contents = bundle / "Contents"
@@ -21,9 +21,9 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     for name in ("subtitles", "media", "reading_transcript", "transcript"):
         shutil.copy2(helpers / (name + ".py"), resources)
     shutil.copy2(source / "transcribe", resources)
-    subprocess.run(["swiftc", str(source / "main.swift"), "-o", str(binaries / "Transcriber")], check=True)
+    subprocess.run(["swiftc", str(source / "main.swift"), "-o", str(binaries / "Corvus Scribe")], check=True)
     identifier = "io.github.JStMartin.CorvusScribe"
-    info = dict(CFBundleName="Transcriber", CFBundleIdentifier=identifier, CFBundleExecutable="Transcriber",
+    info = dict(CFBundleDisplayName="Corvus Scribe", CFBundleName="Corvus Scribe", CFBundleIdentifier=identifier, CFBundleExecutable="Corvus Scribe",
                 CFBundlePackageType="APPL", CFBundleVersion="1", CFBundleShortVersionString="1.0",
                 NSHighResolutionCapable=True, CFBundleDocumentTypes=[dict(CFBundleTypeName="Audio or Video",
                 CFBundleTypeRole="Viewer", LSHandlerRank="Alternate", LSItemContentTypes=["public.audio","public.movie"])])
@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     previous = Path(work) / "previous.app"
     if destination.exists():
         if plistlib.loads((destination / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"] != identifier:
-            raise ValueError("An unrelated Transcriber.app already exists.")
+            raise ValueError("An unrelated Corvus Scribe.app already exists.")
         destination.rename(previous)
     try:
         bundle.rename(destination)
