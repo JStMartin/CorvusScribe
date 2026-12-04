@@ -10,11 +10,12 @@ Requires macOS, the Xcode command-line tools (Swift and system Python 3), and FF
 
 ```sh
 /usr/bin/python3 -B -m unittest discover -s tests
-/usr/bin/python3 -B app/install.py
-open "$HOME/Applications/Corvus Scribe.app"
 ```
 
 The app uses the existing **Keychain service `Corvus`, account `ElevenLabs`**. It also accepts the existing environment variable `CORVUS_ELEVENLABS_API_KEY` when supplied to its process. Corvus itself is unnecessary. macOS may ask the new build for access to the folder holding the input and outputs.
+
+## Production releases
+
 
 ## Command line
 

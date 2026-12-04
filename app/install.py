@@ -22,13 +22,16 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as work:
         shutil.copy2(helpers / (name + ".py"), resources)
     shutil.copy2(source / "transcribe", resources)
     subprocess.run(["swiftc", str(source / "main.swift"), "-o", str(binaries / "Corvus Scribe")], check=True)
+    icon = "Corvus-Scribe.icns"
+    shutil.copy2(source.parent / "assets" / icon, resources / icon)
     identifier = "io.github.JStMartin.CorvusScribe"
     info = dict(CFBundleDisplayName="Corvus Scribe", CFBundleName="Corvus Scribe", CFBundleIdentifier=identifier, CFBundleExecutable="Corvus Scribe",
-                CFBundlePackageType="APPL", CFBundleVersion="1", CFBundleShortVersionString="1.0",
+                CFBundlePackageType="APPL", CFBundleIconFile=icon, CFBundleVersion="1", CFBundleShortVersionString="1.0",
                 NSHighResolutionCapable=True, CFBundleDocumentTypes=[dict(CFBundleTypeName="Audio or Video",
                 CFBundleTypeRole="Viewer", LSHandlerRank="Alternate", LSItemContentTypes=["public.audio","public.movie"])])
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     subprocess.run(["codesign","--force","--sign","-",str(bundle)],check=True)
+    subprocess.run(["codesign", "--verify", "--strict", str(bundle)], check=True)
     previous = Path(work) / "previous.app"
     if destination.exists():
         if plistlib.loads((destination / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"] != identifier:
