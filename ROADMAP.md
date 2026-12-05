@@ -21,3 +21,7 @@ Bundle a small Model Context Protocol (MCP) adapter that calls the engine. Propo
 - On a clean supported Mac, install from the release image, choose a file in Finder and produce the three outputs without a shell setup. Check denied folder access and a missing credential produce actionable messages.
 - Check same-job retries, an interrupted upload, conflicting files and temporary-audio cleanup. Qualify one fresh paid submission only with explicit test authorization.
 - For each advertised client, estimate a job, approve one submission, retrieve the correct result and revoke the pairing. A second user must be unable to read it. A Mac that is offline must report unavailable.
+
+## Linux command line (proposal, awaiting integration)
+
+`app/linux_cli.py` is a proposal for a later integration, not part of this Mac release. It reuses the Scribe v3 settings, mono AAC preparation, and the 18.34 credit estimate. Keychain and `/usr/bin/curl` stay on the Mac path. Leave it unshipped until the receipt, delivery files, and spend guards are reviewed together.
