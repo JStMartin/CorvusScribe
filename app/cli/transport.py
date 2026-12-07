@@ -1,14 +1,12 @@
-"""Key lookup and HTTPS for the Linux Scribe proposal.
+"""HTTPS for the CLI. The Mac app still posts with its curl binary in engine.py.
 
-The Mac app still reads Keychain and posts with its curl binary inside
-engine.py. This module does not call those. The key is placed only in the
-xi-api-key header and is never written into the body, a file, or an error.
+The key is placed only in the xi-api-key header and is never written into the
+body, a file, or an error message.
 """
 from __future__ import annotations
 
 import http.client
 import json
-import os
 import secrets
 import ssl
 from urllib.parse import urlparse
@@ -39,27 +37,6 @@ class HTTPCall:
 
     def __repr__(self):
         return f"HTTPCall({self.method} {self.url})"
-
-
-def require_key(value) -> str:
-    if (
-        not isinstance(value, str)
-        or not value
-        or not value.isascii()
-        or any(character.isspace() for character in value)
-    ):
-        raise ValueError("Set CORVUS_ELEVENLABS_API_KEY or ELEVENLABS_API_KEY.")
-    return value
-
-
-def api_key_from_env(environ=None) -> str:
-    """CORVUS_ELEVENLABS_API_KEY, then ELEVENLABS_API_KEY. No Keychain."""
-    source = os.environ if environ is None else environ
-    if source.get("CORVUS_ELEVENLABS_API_KEY"):
-        value = source["CORVUS_ELEVENLABS_API_KEY"]
-    else:
-        value = source.get("ELEVENLABS_API_KEY") or ""
-    return require_key(value)
 
 
 def form_fields(settings: dict) -> list[tuple[str, str]]:

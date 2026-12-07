@@ -26,23 +26,21 @@ scribe="$HOME/Applications/Corvus Scribe.app/Contents/Resources/transcribe"
 ```
 
 
-## Linux command line (proposal)
+## Cross-platform CLI (proposal)
 
-Awaiting integration. This is not the Mac app, and `app/install.py` does not bundle it. `app/linux_cli.py` transcribes one local file with the Scribe v3 settings from `app/engine.py`. Diarization stays off unless `--diarize` is passed. The Mac app still diarizes by default.
 
-The key comes from `CORVUS_ELEVENLABS_API_KEY`, or from `ELEVENLABS_API_KEY` when that is unset. The Linux path does not read Keychain and does not call `/usr/bin/curl` or `/usr/bin/security`. It does not print or write the key.
+It reuses `SETTINGS`, mono AAC preparation, the word-timing check and the 18.34 credits/min estimate from this repo. Diarization is off unless `--diarize` is passed. The Mac app still diarizes by default.
+
+The key comes from `CORVUS_ELEVENLABS_API_KEY`, then `ELEVENLABS_API_KEY`. On macOS only, Keychain service `Corvus` / account `ElevenLabs` is an optional fallback when neither env var is set. HTTPS uses the standard library, not `/usr/bin/curl`. The key is not printed or written.
+
 
 ```sh
-python3 app/linux_cli.py /path/to/recording.mp4
-python3 app/linux_cli.py /path/to/recording.mp4 --diarize
-python3 app/linux_cli.py /path/to/recording.mp4 --allow-long
+cd app && python3 -m cli /path/to/recording.mp4
+python3 -m cli /path/to/recording.mp4 --diarize
+python3 -m cli /path/to/recording.mp4 /path/to/out.txt --lang eng
 ```
 
-Beside the source it writes `recording.txt` and `recording.json`. The text is `[HH:MM:SS] text`, or `[HH:MM:SS] S1: text` when diarized. The clock is whole seconds. The JSON is the raw response and keeps the word times. Fillers are left as Scribe returned them. The upload waits 30 seconds to connect and 7200 seconds overall. A cost line prints credits remaining before and after the upload, from `GET /v1/user/subscription` (`character_count` and `character_limit`), and the v3 estimate of 18.34 credits per minute from `app/usage.py`.
-
-A file over 120 minutes, or a calendar month that would pass 600 minutes in `~/.config/scribe/usage.json`, stops before upload unless `--allow-long` is set.
-
-Shared with the Mac path: `SETTINGS`, mono AAC preparation, the word-timing check, and the 18.34 credit rate. Linux-only: the environment key, standard-library HTTPS, this reading TXT, the spend guards, and the subscription line. Receipts, cleaned TXT, and SRT/WebVTT stay on the Mac path until this proposal is integrated.
+Beside the source (or at `out`) it writes a `.txt` and matching `.json`. The text is `[HH:MM:SS] text`, or `[HH:MM:SS] S1: text` when diarized. The clock is whole seconds. The JSON keeps the word times. Connect timeout 30 s; upload max 7200 s.
 
 ## Source and recovery
 

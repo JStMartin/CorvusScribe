@@ -22,6 +22,6 @@ Bundle a small Model Context Protocol (MCP) adapter that calls the engine. Propo
 - Check same-job retries, an interrupted upload, conflicting files and temporary-audio cleanup. Qualify one fresh paid submission only with explicit test authorization.
 - For each advertised client, estimate a job, approve one submission, retrieve the correct result and revoke the pairing. A second user must be unable to read it. A Mac that is offline must report unavailable.
 
-## Linux command line (proposal, awaiting integration)
+## Cross-platform CLI (proposal, awaiting integration)
 
-`app/linux_cli.py` is a proposal for a later integration, not part of this Mac release. It reuses the Scribe v3 settings, mono AAC preparation, and the 18.34 credit estimate. Keychain and `/usr/bin/curl` stay on the Mac path. Leave it unshipped until the receipt, delivery files, and spend guards are reviewed together.
+`app/cli/` is a modular Scribe v3 command for Linux and macOS checkouts, not part of the Mac app release. It reuses the Scribe settings, mono AAC preparation and the 18.34 credit estimate. It reports cost; it does not refuse long files or monthly totals. Keychain remains a macOS fallback only. `/usr/bin/curl` stays on the Mac engine path. Leave it unshipped until receipts and delivery files are reviewed with the AppKit path.
