@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     resources = contents / "Resources"
     binaries.mkdir(parents=True)
     resources.mkdir()
-    for name in ("audio_upload", "engine", "render_scribe", "usage"):
+    for name in ("audio_upload", "engine", "render_scribe", "usage", "storage"):
         shutil.copy2(source / (name + ".py"), resources)
     for name in ("subtitles", "media", "reading_transcript", "transcript"):
         shutil.copy2(helpers / (name + ".py"), resources)
