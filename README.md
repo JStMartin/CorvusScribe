@@ -29,4 +29,7 @@ scribe="$HOME/Applications/Corvus Scribe.app/Contents/Resources/transcribe"
 ## Source and recovery
 
 
-The private hidden `.<media-name>.scribe/` directory holds the submission marker and original response. For a same-stem package it lives beside the package directory. An interrupted submission without a reply requires reconciliation before another paid attempt. Keep those receipts when moving media. To roll back the app, rebuild the prior Git revision or restore the known-good bundle. Neither operation requires deleting media or Keychain entries.
+Corvus stores private data under `~/Library/Application Support/Corvus Scribe/`. SHA-256 of the original media identifies the job across moves and renames. A re-encode is a different file. Receipts holds the permanent submission markers. Recovery holds compressed provider replies and SHA-256 checksums. Jobs holds locks, timing data and render metadata. A legacy structured transcript without an identical current renderer is archived losslessly. Keep these directories together.
+
+
+Maintenance runs during transcription and restore, or explicitly with `maintain`. Verified reproducible internal TXT, SRT and VTT older than 30 days go to Trash. Delivered files stay beside the media. Temporary upload workspaces are removed on normal exit. Review workspaces flagged after seven days in Logs/errors.log. Logs rotate at 1 MiB with three archives each. Successful deployments keep three Corvus deployment backups in Backups. Expired copies go to Trash. No scheduled background service is required.

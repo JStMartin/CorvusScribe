@@ -4,16 +4,23 @@ import json
 
 from urllib.request import Request, urlopen
 from engine import key
+import storage
 
 
 def check(srt):
     marker = srt.parent.parent / "scribe-call" / "scribe-submitted.json"
     reply = srt.parent / "scribe-response.json"
+    if srt.parent.parent.parent == storage.ROOT / "Jobs":
+        job = storage.Job(srt.parent.parent.name)
+        marker, reply = job.marker, job.response
+    elif srt.name != "transcript.srt" or not marker.exists():
+        job = storage.Job(storage.fingerprint(srt))
+        marker, reply = job.marker, job.response
     submission = json.loads(marker.read_text())
     seconds = Decimal(str(submission["upload"]["duration"]))
     start = int(marker.stat().st_mtime) // 60 * 60
     end = (int(reply.stat().st_mtime) // 60 + 1) * 60
-    if not srt.is_file() or not 0 < end - start <= 86400:
+    if not 0 < end - start <= 86400:
         raise ValueError("Check the original submission and completion times in the request log.")
     request = Request("https://api.elevenlabs.io/v1/workspace/analytics/query/usage-by-product-over-time",
                       headers={"xi-api-key": key(), "Content-Type": "application/json"},
