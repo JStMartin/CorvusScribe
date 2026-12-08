@@ -10,10 +10,12 @@ import re
 import subprocess
 import tempfile
 import time
+import sys
 
 from render_scribe import normalize, render
 
-ROOT = Path.home() / "Library/Application Support/Corvus Scribe"
+ROOT = (Path.home() / "Library/Application Support/Corvus Scribe" if sys.platform == "darwin"
+        else Path.home() / ".local/share/corvus-scribe")
 DAY = 86400
 CACHE = ("transcript.txt", "transcript.srt", "transcript.vtt")
 

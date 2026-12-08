@@ -34,9 +34,10 @@ def probe(path):
                                                "-show_streams", "-of", "json", str(path)]))
 
 
-def transcribe(path, intake_only, verbatim=False, offline=False):
-    path = path.expanduser().resolve(strict=True)
-    facts = probe(path)
+def acquire(path, *, intake_only, offline, settings, outputs, probe_media, prepare_audio,
+            authorize, send):
+    """One locked, receipt-protected submission path for all front ends."""
+    facts = probe_media(path)
     tracks = [s for s in facts["streams"] if s["codec_type"] == "audio"]
     if len(tracks) != 1:
         raise ValueError("Choose a file with one audio track.")
@@ -45,7 +46,6 @@ def transcribe(path, intake_only, verbatim=False, offline=False):
     source_hash = fingerprint(path)
     job = storage.Job(source_hash)
     marker = job.marker
-    txt = path.with_name(path.stem + ("_Transcript_Verbatim.txt" if verbatim else "_Transcript.txt"))
     with job.lock():
         storage.import_adjacent(path, job)
         state = job.state()
@@ -56,31 +56,51 @@ def transcribe(path, intake_only, verbatim=False, offline=False):
             model = receipt["settings"]["model_id"]
             if model != "scribe_v3" and not (intake_only and model == "scribe_v2"):
                 raise ValueError("Existing receipt belongs to another model.")
+            actual = receipt["settings"]
+            if model == "scribe_v3" and (actual.get("language_code", "eng") != settings["language_code"]
+                    or (settings["diarize"] and not actual.get("diarize", True))):
+                raise ValueError("Saved language or speaker settings differ. Review the receipt before resubmitting.")
         else:
             if offline:
                 raise ValueError("No saved response for offline recovery.")
-            if any(p.exists() for p in (txt, path.with_suffix(".srt"), path.with_suffix(".vtt"))):
+            if any(os.path.lexists(p) for p in outputs):
                 raise ValueError("Existing transcripts or captions need review before starting a paid job.")
-            credential = key()
             with tempfile.TemporaryDirectory(dir=storage.ROOT / "Temporary", prefix=source_hash + "-") as temporary:
                 audio = Path(temporary) / "audio.m4a"
-                prepare(path, tracks[0], audio)
-                length = float(probe(audio)["format"]["duration"])
+                prepare_audio(path, tracks[0], audio)
+                length = float(probe_media(audio)["format"]["duration"])
                 expected = float(tracks[0].get("duration", duration-offset))
                 if abs(length - expected) > 0.15 or length <= 0 or fingerprint(path) != source_hash:
                     raise ValueError("Audio coverage or source file changed during preparation.")
-                receipt = dict(source_sha256=source_hash,settings=SETTINGS,upload=dict(duration=length))
-                fields = []
-                for name,value in SETTINGS.items():
-                    fields.extend(["--form-string", f"{name}={str(value).lower() if isinstance(value,bool) else value}"])
-                cmd = ["/usr/bin/curl","-q","--silent","--show-error","--fail","--connect-timeout","30",
-                       "--max-time","7200","-H","@-",*fields,"-F","file=@audio.m4a;type=audio/mp4",
-                       "https://api.elevenlabs.io/v1/speech-to-text"]
+                credential = authorize()
+                receipt = dict(source_sha256=source_hash,settings=settings,upload=dict(duration=length))
                 publish(marker, json.dumps(receipt).encode(), exclusive=True)
-                raw = subprocess.check_output(cmd, cwd=temporary, input=("xi-api-key: "+credential+"\n").encode())
+                raw = send(audio, credential, settings)
                 if credential.encode() in raw:
                     raise ValueError("Unexpected credential in service response.")
                 job.save_reply(raw)
+        return job, offset, duration
+
+
+def curl_send(audio, credential, settings):
+    fields = []
+    for name,value in settings.items():
+        fields.extend(["--form-string", f"{name}={str(value).lower() if isinstance(value,bool) else value}"])
+    cmd = ["/usr/bin/curl","-q","--silent","--show-error","--fail","--connect-timeout","30",
+           "--max-time","7200","-H","@-",*fields,"-F","file=@audio.m4a;type=audio/mp4",
+           "https://api.elevenlabs.io/v1/speech-to-text"]
+    return subprocess.check_output(cmd, cwd=audio.parent, input=("xi-api-key: "+credential+"\n").encode())
+
+
+def transcribe(path, intake_only, verbatim=False, offline=False):
+    path = path.expanduser().resolve(strict=True)
+    txt = path.with_name(path.stem + ("_Transcript_Verbatim.txt" if verbatim else "_Transcript.txt"))
+    job, offset, duration = acquire(
+        path, intake_only=intake_only, offline=offline, settings=SETTINGS,
+        outputs=(txt, path.with_suffix(".srt"), path.with_suffix(".vtt"),
+                 path.with_suffix(".txt"), path.with_suffix(".json")),
+        probe_media=probe, prepare_audio=prepare, authorize=key, send=curl_send)
+    with job.lock():
         srt = job.render(offset, duration)
         if intake_only:
             return srt

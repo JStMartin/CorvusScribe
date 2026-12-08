@@ -10,7 +10,7 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
+
 from pathlib import Path
 
 _APP = Path(__file__).resolve().parents[1]
@@ -20,7 +20,8 @@ for _entry in (_APP, _APP / "helpers"):
         sys.path.insert(0, _text)
 
 from audio_upload import prepare as prepare_aac
-from engine import SETTINGS, fingerprint, probe as probe_media_file, publish
+import storage
+from engine import SETTINGS, acquire, probe as probe_media_file, publish
 from render_scribe import normalize
 from usage import V3_CREDITS_PER_MINUTE, v3_credit_estimate
 
@@ -52,23 +53,10 @@ def speech_settings(*, diarize: bool, lang: str | None = None) -> dict:
 def publish_private(path: Path, data: bytes) -> None:
     previous = os.umask(0o077)
     try:
-        publish(path, data)
+        publish(path, data, exclusive=True)
     finally:
         os.umask(previous)
-    os.chmod(path, 0o600)
 
-
-def audio_facts(path: Path, probe_media):
-    facts = probe_media(path)
-    tracks = [stream for stream in facts["streams"] if stream.get("codec_type") == "audio"]
-    if len(tracks) != 1:
-        raise ValueError("Choose a file with one audio track.")
-    duration = float(facts["format"]["duration"])
-    offset = max(
-        0.0,
-        float(tracks[0].get("start_time", 0)) - float(facts["format"].get("start_time", 0)),
-    )
-    return tracks[0], duration, offset
 
 
 def fetch_credits(transport, credential: str) -> tuple[int, int]:
@@ -98,7 +86,7 @@ def cost_line(before: tuple[int, int], after: tuple[int, int] | None, seconds) -
 
 
 def refuse_existing(transcript_path: Path, response_path: Path) -> None:
-    if transcript_path.exists() or response_path.exists():
+    if os.path.lexists(transcript_path) or os.path.lexists(response_path):
         raise ValueError("Existing transcript or response needs review before another paid job.")
 
 
@@ -113,49 +101,56 @@ def transcribe(
     prepare_audio=None,
     probe_media=None,
     allow_keychain=True,
+    offline=False,
 ):
     path = Path(path).expanduser().resolve(strict=True)
-    transcript_path = Path(out).expanduser().resolve() if out else path.with_suffix(".txt")
+    transcript_path = Path(out).expanduser().absolute() if out else path.with_suffix(".txt")
     response_path = transcript_path.with_suffix(".json")
     if transcript_path == path or response_path == path:
         raise ValueError("Choose a media file whose transcript names do not replace it.")
     refuse_existing(transcript_path, response_path)
 
-    credential = (
-        resolve_key(allow_keychain=allow_keychain)
-        if credential is None
-        else require_key(credential)
-    )
+    if transcript_path.suffix.lower() != ".txt" or transcript_path == response_path:
+        raise ValueError("Choose a .txt output.")
+    storage.initialize()
     transport = transport or StdlibTransport()
-    prepare_audio = prepare_audio or prepare_aac
-    probe_media = probe_media or probe_media_file
+    # Preserve speakers for later caption export even when the reading copy omits labels.
+    settings = speech_settings(diarize=True, lang=lang)
+    before = None
 
-    source_hash = fingerprint(path)
-    with tempfile.TemporaryDirectory(prefix=".scribe-") as temporary:
-        audio = Path(temporary) / "audio.m4a"
-        track, duration, offset = audio_facts(path, probe_media)
-        prepare_audio(path, track, audio)
-        length = float(probe_media(audio)["format"]["duration"])
-        expected = float(track.get("duration", duration - offset))
-        if abs(length - expected) > 0.15 or length <= 0 or fingerprint(path) != source_hash:
-            raise ValueError("Audio coverage or source file changed during preparation.")
-        file_bytes = audio.read_bytes()
+    def authorize():
+        nonlocal before, credential
+        credential = (resolve_key(allow_keychain=allow_keychain)
+                      if credential is None else require_key(credential))
+        before = fetch_credits(transport, credential)
+        return credential
 
-    settings = speech_settings(diarize=diarize, lang=lang)
-    before = fetch_credits(transport, credential)
-    status, body = transport.exchange(speech_request(credential, file_bytes, settings))
-    ensure_no_key(body, credential)
-    raise_for_status(status)
+    def send(audio, secret, fields):
+        status, body = transport.exchange(speech_request(secret, audio.read_bytes(), fields))
+        ensure_no_key(body, secret)
+        raise_for_status(status)
+        assert_scribe_v3(read_json(body), secret)
+        return body
+
+    job, offset, duration = acquire(
+        path, intake_only=False, offline=offline, settings=settings,
+        outputs=(transcript_path, response_path, path.with_suffix(".srt"),
+                 path.with_suffix(".vtt"), path.with_name(path.stem + "_Transcript.txt")),
+        probe_media=probe_media or probe_media_file, prepare_audio=prepare_audio or prepare_aac,
+        authorize=authorize, send=send)
+    body = job.reply()
     payload = read_json(body)
-    assert_scribe_v3(payload, credential)
+    length = json.loads(job.marker.read_bytes())["upload"]["duration"]
     # Shared timing check; reading TXT uses the CLI segmenter.
     normalize(body, offset, duration)
     text = format_payload(payload, diarize=bool(diarize))
-    if credential in text:
+    if credential and credential in text:
         raise CredentialLeak("Unexpected credential in service response.")
     publish_private(response_path, json.dumps(payload, indent=2).encode() + b"\n")
     publish_private(transcript_path, text.encode())
 
+    if before is None:
+        return transcript_path, "Recovered from local receipt. No upload."
     after = None
     try:
         after = fetch_credits(transport, credential)
@@ -168,11 +163,12 @@ def transcribe(
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        description="Transcribe one local file with ElevenLabs Scribe v3 (CLI proposal)."
+        description="Transcribe one local file with ElevenLabs Scribe v3."
     )
     parser.add_argument("path", type=Path)
     parser.add_argument("out", nargs="?", type=Path, help="output .txt (default: <file stem>.txt)")
     parser.add_argument("--diarize", action="store_true", help="Label speakers as S1, S2, ...")
+    parser.add_argument("--offline", action="store_true", help="Only use an existing local receipt")
     parser.add_argument("--lang", default="eng", help="language code (default: eng; en maps to eng)")
     args = parser.parse_args(argv)
     os.umask(0o077)
@@ -182,6 +178,7 @@ def main(argv: list[str] | None = None) -> None:
             out=args.out,
             diarize=args.diarize,
             lang=args.lang,
+            offline=args.offline,
         )
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
         message = str(error).strip() or "Transcription failed."

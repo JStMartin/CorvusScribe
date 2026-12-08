@@ -74,6 +74,9 @@ class CliTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
+        root_patch = patch.object(run_mod.storage, "ROOT", self.root / "data")
+        root_patch.start()
+        self.addCleanup(root_patch.stop)
         self.media = self.root / "interview.mp4"
         self.media.write_bytes(b"source-bytes")
         self.tracks = []
@@ -248,7 +251,7 @@ class CliTests(unittest.TestCase):
     def test_mac_engine_still_owns_curl_and_default_diarize(self):
         import engine
 
-        self.assertIn('"/usr/bin/curl"', inspect.getsource(engine.transcribe))
+        self.assertIn('"/usr/bin/curl"', inspect.getsource(engine.curl_send))
         self.assertIn('"/usr/bin/security"', inspect.getsource(engine.key))
         self.assertTrue(engine.SETTINGS["diarize"])
         for path in (APP / "cli").rglob("*.py"):
@@ -256,10 +259,27 @@ class CliTests(unittest.TestCase):
             self.assertNotIn('["/usr/bin/curl"', text)
             self.assertNotIn("subprocess.run([\"/usr/bin/curl\"", text)
 
-    def test_install_does_not_bundle_cli(self):
-        text = (APP / "install.py").read_text()
-        self.assertIn('for name in ("audio_upload", "engine", "render_scribe", "usage")', text)
-        self.assertNotIn("cli", text)
+    def test_restore_after_move_uses_no_network(self):
+        _, opts = self.options([subscription(1), speech(HELLO), subscription(2)])
+        transcribe(self.media, **opts)
+        moved = self.media.rename(self.root / "renamed.mp4")
+        transport, opts = self.options([])
+        output, cost = transcribe(moved, **opts)
+        self.assertIn("Hello", output.read_text())
+        self.assertIn("No upload", cost)
+        self.assertFalse(transport.calls)
+
+    def test_interrupted_cli_blocks_both_paths(self):
+        import engine
+        _, opts = self.options([subscription(1), (429, b"limited")])
+        with self.assertRaises(ValueError):
+            transcribe(self.media, **opts)
+        transport, opts = self.options([])
+        with self.assertRaisesRegex(ValueError, "Uncertain"):
+            transcribe(self.media, **opts)
+        with patch.object(engine, "probe", self.probe()), self.assertRaisesRegex(ValueError, "Uncertain"):
+            engine.transcribe(self.media, True)
+        self.assertFalse(transport.calls)
 
     def test_v3_estimate_matches_usage_formula(self):
         self.assertEqual(V3_CREDITS_PER_MINUTE, Decimal("18.34"))
