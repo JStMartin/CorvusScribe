@@ -6,6 +6,14 @@ from urllib.request import Request, urlopen
 from engine import key
 import storage
 
+# Local Scribe v3 estimate. The analytics query still reports the real charge.
+V3_CREDITS_PER_MINUTE = Decimal("18.34")
+
+
+def v3_credit_estimate(seconds):
+    amount = seconds if isinstance(seconds, Decimal) else Decimal(str(seconds))
+    return (amount / 60 * V3_CREDITS_PER_MINUTE).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+
 
 def check(srt):
     marker = srt.parent.parent / "scribe-call" / "scribe-submitted.json"
@@ -40,5 +48,5 @@ def check(srt):
     print(f"Actual: {row['total_usage']} credits at {row['timestamp']} "
           f"for {seconds / 60:.3f} minutes.")
     if submission["settings"]["model_id"] == "scribe_v3":
-        estimate = (seconds / 60 * Decimal("18.34")).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+        estimate = v3_credit_estimate(seconds)
         print(f"Estimate: {estimate} credits. Difference: {row['total_usage'] - estimate:+} credits.")

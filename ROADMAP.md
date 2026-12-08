@@ -21,3 +21,7 @@ Bundle a small Model Context Protocol (MCP) adapter that calls the engine. Propo
 - On a clean supported Mac, install from the release image, choose a file in Finder and produce the three outputs without a shell setup. Check denied folder access and a missing credential produce actionable messages.
 - Check same-job retries, an interrupted upload, conflicting files and temporary-audio cleanup. Qualify one fresh paid submission only with explicit test authorization.
 - For each advertised client, estimate a job, approve one submission, retrieve the correct result and revoke the pairing. A second user must be unable to read it. A Mac that is offline must report unavailable.
+
+## Cross-platform CLI
+
+Version 1.1 ships one Python executable inside the Mac bundle and separately for macOS and Linux. The shared submission engine protects receipts across local entry points. Python and FFmpeg remain external dependencies. Notarization and dependency bundling remain future work.

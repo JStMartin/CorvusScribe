@@ -26,6 +26,29 @@ scribe="$HOME/Applications/Corvus Scribe.app/Contents/Resources/transcribe"
 ```
 
 
+## Portable command line
+
+
+Use Python 3.9+ with FFmpeg and FFprobe on PATH. No pip install or Mac GUI is required for the CLI. From an authenticated GitHub CLI in a fresh directory, download and check the executable. Alternatively copy just the one file from the Mac app.
+
+```sh
+grep '  corvus-scribe$' SHA256SUMS | shasum -a 256 -c -
+chmod +x corvus-scribe
+./corvus-scribe --help
+```
+
+```sh
+cp "$HOME/Applications/Corvus Scribe.app/Contents/Resources/corvus-scribe" ./
+./corvus-scribe --offline recording.mp4 recovered.txt --diarize
+```
+
+A new online submission uses paid ElevenLabs credits. Use `./corvus-scribe recording.mp4 --diarize` only with approval. For another language supply `--lang` with its language code. Agents must enforce their own approval and spending rules. The CLI reads CORVUS_ELEVENLABS_API_KEY then ELEVENLABS_API_KEY, with macOS Keychain fallback. Supply secrets through the host secret manager. Online preflight needs subscription read access and new jobs need speech-to-text access. Credit differences can include other concurrent usage.
+
+
+The CLI shares the engine, lock, submission receipts and saved responses with the Mac app on the same account. Linux uses ~/.local/share/corvus-scribe/. Receipts are local and do not travel inside the executable. Coordinate job ownership before changing machines. Use --offline to recover from the local store with no upload. An uncertain submission requires reconciliation before any retry.
+
+Build a fresh standalone file with `python3 -B app/build_cli.py ./corvus-scribe`. Package the app with the same revision and compare its embedded executable against this file before publishing.
+
 ## Source and recovery
 
 
