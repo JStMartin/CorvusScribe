@@ -1,6 +1,15 @@
 import Cocoa
 
 final class DropView: NSView {
+    private let quill = Bundle.main.url(forResource: "Quill-Watermark", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(srgbRed: 0.063, green: 0.149, blue: 0.231, alpha: 1).setFill()
+        bounds.fill()
+        let artwork = NSRect(x: bounds.maxX - 213, y: bounds.maxY - 189, width: 220, height: 220)
+        quill?.draw(in: artwork, from: .zero, operation: .sourceOver, fraction: 0.21)
+    }
+
     var accept: ((URL) -> Void)?
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
@@ -12,10 +21,10 @@ final class DropView: NSView {
 }
 
 final class Controller: NSObject, NSApplicationDelegate {
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 210),
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 530, height: 248),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     let clean: NSButton = {
-        let button = NSButton(checkboxWithTitle: "Remove uh and um from transcript", target: nil, action: nil)
+        let button = NSButton(checkboxWithTitle: "Filler Filter", target: nil, action: nil)
         button.state = .on
         return button
     }()
@@ -29,21 +38,49 @@ final class Controller: NSObject, NSApplicationDelegate {
         view.registerForDraggedTypes([.fileURL])
         view.accept = { [weak self] in self?.start($0) }
         window.contentView = view
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(srgbRed: 0.063, green: 0.149, blue: 0.231, alpha: 1)
         let title = NSTextField(labelWithString: "Drop an audio or video file")
-        title.font = .systemFont(ofSize: 23, weight: .semibold)
+        title.font = .systemFont(ofSize: 18, weight: .semibold)
         choose.title = "Choose File…"
         choose.bezelStyle = .rounded
+        choose.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+        choose.imagePosition = .imageLeading
+        choose.bezelColor = NSColor(srgbRed: 0.84, green: 0.65, blue: 0.37, alpha: 1)
         choose.target = self
         choose.action = #selector(pick)
-        status.alignment = .center
+        let hint = NSTextField(labelWithString: "Omit “uh” and “um” from the TXT transcript.")
+        hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        hint.textColor = .secondaryLabelColor
+        clean.setAccessibilityHelp(hint.stringValue)
+        let divider = NSBox()
+        divider.boxType = .separator
+        status.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         status.maximumNumberOfLines = 3
-        let stack = NSStackView(views: [title, clean, choose, status])
-        stack.orientation = .vertical
-        stack.spacing = 14
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor), status.widthAnchor.constraint(equalToConstant: 410)])
+        status.isSelectable = true
+        for element in [title, choose, divider, clean, hint, status] {
+            element.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(element)
+        }
+        let leading = view.leadingAnchor
+        NSLayoutConstraint.activate([
+            title.leadingAnchor.constraint(equalTo: leading, constant: 24),
+            title.topAnchor.constraint(equalTo: view.topAnchor, constant: 25),
+            choose.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            choose.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 10),
+            divider.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            divider.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
+            divider.topAnchor.constraint(equalTo: choose.bottomAnchor, constant: 22),
+            clean.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            clean.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 16),
+            hint.leadingAnchor.constraint(equalTo: clean.leadingAnchor, constant: 20),
+            hint.topAnchor.constraint(equalTo: clean.bottomAnchor, constant: 3),
+            status.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            status.trailingAnchor.constraint(equalTo: divider.trailingAnchor),
+            status.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 20),
+            status.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8)
+        ])
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

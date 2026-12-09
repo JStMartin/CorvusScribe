@@ -26,6 +26,7 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     subprocess.run(["swiftc", str(source / "main.swift"), "-o", str(binaries / "Corvus Scribe")], check=True)
     icon = "Corvus-Scribe.icns"
     shutil.copy2(source.parent / "assets" / icon, resources / icon)
+    shutil.copy2(source.parent / "assets/Quill-Watermark.png", resources)
     identifier = "io.github.JStMartin.CorvusScribe"
     info = dict(CFBundleDisplayName="Corvus Scribe", CFBundleName="Corvus Scribe", CFBundleIdentifier=identifier, CFBundleExecutable="Corvus Scribe",
                 CFBundlePackageType="APPL", CFBundleIconFile=icon, CFBundleVersion="2", CFBundleShortVersionString="1.1",

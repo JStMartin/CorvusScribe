@@ -8,7 +8,7 @@ Start with the installed app described in [README.md](README.md). Today the buil
 
 ## 2. Preserve the file and billing contract
 
-Keep the GUI drop target, file picker, default-on filler checkbox and CLI actions `file`, `intake` and `usage`. Keep audio-only mono AAC preparation, batch Scribe, word timings, speakers, recording-relative timestamps, cleaned TXT and faithful SRT/WebVTT. Clearing the checkbox produces a separate verbatim TXT. Preserve existing output conflicts, media fingerprints, per-file locks, submission markers and reuse of saved responses. An ambiguous paid request must remain reviewable.
+Keep the GUI drop target, file picker, default-on Filler Filter checkbox and CLI actions `file`, `intake` and `usage`. Keep audio-only mono AAC preparation, batch Scribe, word timings, speakers, recording-relative timestamps, cleaned TXT and faithful SRT/WebVTT. Clearing the checkbox produces a separate verbatim TXT. Preserve existing output conflicts, media fingerprints, per-file locks, submission markers and reuse of saved responses. An ambiguous paid request must remain reviewable.
 
 
 ## 3. Let an LLM request a transcription

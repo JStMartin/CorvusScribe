@@ -125,7 +125,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action",choices=("file","intake","usage","state","restore","maintain"))
     parser.add_argument("path",type=Path,nargs="?")
-    parser.add_argument("--verbatim", action="store_true", help="Keep spoken fillers in the TXT")
+    parser.add_argument("--verbatim", action="store_true", help="Turn off Filler Filter and keep spoken fillers in the TXT")
     args = parser.parse_args()
     os.umask(0o077)
     os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
