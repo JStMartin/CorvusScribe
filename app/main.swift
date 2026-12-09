@@ -89,23 +89,26 @@ final class FilterSwitch: HoverButton {
     }
 }
 
-final class DropView: NSView {
-    // Start on the window surface, outside the two-control Tab loop.
-    override var acceptsFirstResponder: Bool { true }
-    override var canBecomeKeyView: Bool { false }
+final class ScribeWindow: NSWindow {
+    weak var fileControl: NSButton?
+    weak var filterControl: NSButton?
 
-    override func keyDown(with event: NSEvent) {
-        if window?.firstResponder === self && event.keyCode == 48 && event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
-            let first = nextKeyView
-            let target = event.modifierFlags.contains(.shift) ? first?.nextValidKeyView : first
-            if let control = target, control.canBecomeKeyView {
-                window?.makeFirstResponder(control)
-            }
-        } else {
-            super.keyDown(with: event)
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == 48,
+           event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+           let file = fileControl, let filter = filterControl, file.isEnabled, filter.isEnabled {
+            let reverse = event.modifierFlags.contains(.shift)
+            let target = firstResponder === file ? filter :
+                (firstResponder === filter || !reverse ? file : filter)
+            makeFirstResponder(target)
+            return
         }
+        super.sendEvent(event)
     }
+}
 
+final class DropView: NSView {
+    override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true }
     private let quill = Bundle.main.url(forResource: "Quill-Watermark", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
 
@@ -132,7 +135,7 @@ final class DropView: NSView {
 }
 
 final class Controller: NSObject, NSApplicationDelegate {
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 322),
+    let window = ScribeWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 322),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     let clean: NSButton = {
         let button = FilterSwitch(checkboxWithTitle: "Filler Filter", target: nil, action: nil)
@@ -200,13 +203,15 @@ final class Controller: NSObject, NSApplicationDelegate {
         window.autorecalculatesKeyViewLoop = false
         choose.focusRingType = .exterior
         clean.focusRingType = .exterior
-        view.nextKeyView = choose
+        window.fileControl = choose
+        window.filterControl = clean
         choose.nextKeyView = clean
         clean.nextKeyView = choose
         window.initialFirstResponder = view
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        window.makeFirstResponder(view)
     }
     @objc func pick() {
         let panel = NSOpenPanel()
