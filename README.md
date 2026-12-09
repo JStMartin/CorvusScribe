@@ -2,6 +2,8 @@
 
 The Midnight Quill window pairs a navy background and raven watermark with native macOS controls. Drop one local audio or video file into the window, or click **Choose File…**. Corvus Scribe prepares mono AAC, sends it directly to ElevenLabs batch Scribe v3 and saves timestamped TXT, SRT and WebVTT alongside the source. New submissions use ElevenLabs credits.
 
+Use Tab or Shift-Tab to move between **Choose File…** and **Filler Filter**. Press Space to activate the focused control.
+
 **Filler Filter** starts enabled and omits standalone “uh” and “um” sounds from the TXT transcript. Clear it for a separate `_Transcript_Verbatim.txt`. The cleaned TXT preserves affirmations such as “uh-huh.” Captions always preserve the words returned by Scribe. A matching saved response can regenerate the outputs without a second upload.
 
 ## Install

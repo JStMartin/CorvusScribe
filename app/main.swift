@@ -3,6 +3,20 @@ import Cocoa
 private let gold = NSColor(srgbRed: 0.93, green: 0.74, blue: 0.47, alpha: 1)
 
 class HoverButton: NSButton {
+    override var acceptsFirstResponder: Bool { isEnabled }
+    override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
+
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() {
+        NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
+    }
+
+    func faceColor(_ base: NSColor) -> NSColor {
+        let amount: CGFloat = isHighlighted ? 0.10 : (hovered ? 0.08 : 0)
+        let face = base.blended(withFraction: isEnabled ? amount : 0, of: .black) ?? base
+        return face.withAlphaComponent(isEnabled ? 1 : 0.55)
+    }
+
     private var hoverArea: NSTrackingArea?
     var hovered = false { didSet { needsDisplay = true } }
 
@@ -21,9 +35,7 @@ class HoverButton: NSButton {
 final class FileButton: HoverButton {
     override func draw(_ dirtyRect: NSRect) {
         let pressed = isEnabled && isHighlighted
-        let amount: CGFloat = pressed ? 0.10 : (hovered && isEnabled ? 0.08 : 0)
-        let face = gold.blended(withFraction: amount, of: .black) ?? gold
-        face.withAlphaComponent(isEnabled ? 1 : 0.55).setFill()
+        faceColor(gold).setFill()
         let shape = NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6)
         shape.fill()
         if !pressed {
@@ -61,12 +73,8 @@ final class FilterSwitch: HoverButton {
 
     override func draw(_ dirtyRect: NSRect) {
         let track = bounds.insetBy(dx: 1, dy: 1)
-        (state == .on ? gold : NSColor.darkGray).withAlphaComponent(isEnabled ? 1 : 0.5).setFill()
+        faceColor(state == .on ? gold : .darkGray).setFill()
         NSBezierPath(roundedRect: track, xRadius: 10, yRadius: 10).fill()
-        if hovered && isEnabled {
-            NSColor.white.withAlphaComponent(0.28).setStroke()
-            NSBezierPath(roundedRect: track, xRadius: 10, yRadius: 10).stroke()
-        }
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.32)
@@ -173,7 +181,12 @@ final class Controller: NSObject, NSApplicationDelegate {
         outputs.alignment = .right
         place(status, 30, 293, 696, 25)
         place(outputs, 455, 293, 275, 25)
-        window.initialFirstResponder = view
+        window.autorecalculatesKeyViewLoop = false
+        choose.focusRingType = .exterior
+        clean.focusRingType = .exterior
+        choose.nextKeyView = clean
+        clean.nextKeyView = choose
+        window.initialFirstResponder = choose
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
