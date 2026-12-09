@@ -72,19 +72,21 @@ final class Controller: NSObject, NSApplicationDelegate {
             line.boxType = .separator
             place(line, x, y, width, 1)
         }
-        let title = NSTextField(wrappingLabelWithString: "Drop an audio\nor video file")
-        title.font = .systemFont(ofSize: 40, weight: .bold)
-        place(title, 30, 30, 420, 104)
+        let title = NSTextField(labelWithString: "")
+        title.attributedStringValue = NSAttributedString(string: "Drop an audio or video file", attributes: [
+            .font: NSFont.systemFont(ofSize: 27, weight: .bold), .kern: -0.53,
+            .foregroundColor: NSColor(srgbRed: 0.95, green: 0.96, blue: 0.96, alpha: 1)])
+        place(title, 30, 70, 420, 36)
         choose.title = "Choose File…"
         choose.isBordered = false
         choose.wantsLayer = true
         choose.layer?.backgroundColor = gold.cgColor
-        choose.layer?.cornerRadius = 8
+        choose.layer?.cornerRadius = 6
         choose.attributedTitle = NSAttributedString(string: choose.title, attributes: [
             .foregroundColor: NSColor.black, .font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
         choose.target = self
         choose.action = #selector(pick)
-        place(choose, 32, 151, 128, 35)
+        place(choose, 32, 117, 115, 27)
         rule(32, 208, 696)
         let label = NSTextField(labelWithString: "Filler Filter")
         label.font = .systemFont(ofSize: 15, weight: .semibold)
