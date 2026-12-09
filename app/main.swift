@@ -2,14 +2,83 @@ import Cocoa
 
 private let gold = NSColor(srgbRed: 0.93, green: 0.74, blue: 0.47, alpha: 1)
 
-final class FilterSwitch: NSButton {
+class HoverButton: NSButton {
+    private var hoverArea: NSTrackingArea?
+    var hovered = false { didSet { needsDisplay = true } }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let area = hoverArea { removeTrackingArea(area) }
+        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .activeInKeyWindow,
+                                  .mouseEnteredAndExited], owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
+}
+
+final class FileButton: HoverButton {
+    override func draw(_ dirtyRect: NSRect) {
+        let pressed = isEnabled && isHighlighted
+        let amount: CGFloat = pressed ? 0.10 : (hovered && isEnabled ? 0.08 : 0)
+        let face = gold.blended(withFraction: amount, of: pressed ? .black : .white) ?? gold
+        face.withAlphaComponent(isEnabled ? 1 : 0.55).setFill()
+        let shape = NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6)
+        shape.fill()
+        if !pressed {
+            NSGraphicsContext.saveGraphicsState()
+            shape.addClip()
+            NSColor.white.withAlphaComponent(0.22).setFill()
+            NSRect(x: 0, y: isFlipped ? 0 : bounds.maxY - 1, width: bounds.width, height: 1).fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        let size = attributedTitle.size()
+        let offset: CGFloat = pressed ? (isFlipped ? 1 : -1) : 0
+        attributedTitle.draw(at: NSPoint(x: round(bounds.midX - size.width / 2),
+                                         y: round(bounds.midY - size.height / 2) + offset))
+    }
+}
+
+final class FilterSwitch: HoverButton {
+    @objc dynamic var thumbPosition: CGFloat = 1 { didSet { needsDisplay = true } }
+
+    override class func defaultAnimation(forKey key: NSAnimatablePropertyKey) -> Any? {
+        key == "thumbPosition" ? CABasicAnimation() : super.defaultAnimation(forKey: key)
+    }
+
+    @objc func slideThumb() {
+        let destination: CGFloat = state == .on ? 1 : 0
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            thumbPosition = destination
+        } else {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.12
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                animator().thumbPosition = destination
+            }
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let track = bounds.insetBy(dx: 1, dy: 1)
         (state == .on ? gold : NSColor.darkGray).withAlphaComponent(isEnabled ? 1 : 0.5).setFill()
         NSBezierPath(roundedRect: track, xRadius: 10, yRadius: 10).fill()
+        if hovered && isEnabled {
+            NSColor.white.withAlphaComponent(0.28).setStroke()
+            NSBezierPath(roundedRect: track, xRadius: 10, yRadius: 10).stroke()
+        }
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.32)
+        shadow.shadowBlurRadius = 1.5
+        shadow.shadowOffset = NSSize(width: 0, height: -0.6)
+        shadow.set()
         NSColor.white.setFill()
-        NSBezierPath(ovalIn: NSRect(x: state == .on ? track.maxX - 17 : track.minX + 2,
+        let travel = track.width - 19
+        NSBezierPath(ovalIn: NSRect(x: track.minX + 2 + travel * thumbPosition,
                                     y: track.midY - 7.5, width: 15, height: 15)).fill()
+        NSGraphicsContext.restoreGraphicsState()
     }
 }
 
@@ -45,12 +114,14 @@ final class Controller: NSObject, NSApplicationDelegate {
     let clean: NSButton = {
         let button = FilterSwitch(checkboxWithTitle: "Filler Filter", target: nil, action: nil)
         button.setAccessibilityLabel("Filler Filter")
+        button.target = button
+        button.action = #selector(FilterSwitch.slideThumb)
         button.state = .on
         return button
     }()
     let status = NSTextField(wrappingLabelWithString: "Uses ElevenLabs credits")
     let outputs = NSTextField(labelWithString: "TXT · SRT · VTT beside your file")
-    let choose = NSButton()
+    let choose = FileButton()
     var working = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -79,9 +150,6 @@ final class Controller: NSObject, NSApplicationDelegate {
         place(title, 30, 70, 420, 36)
         choose.title = "Choose File…"
         choose.isBordered = false
-        choose.wantsLayer = true
-        choose.layer?.backgroundColor = gold.cgColor
-        choose.layer?.cornerRadius = 6
         choose.attributedTitle = NSAttributedString(string: choose.title, attributes: [
             .foregroundColor: NSColor.black, .font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
         choose.target = self
