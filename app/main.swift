@@ -22,7 +22,7 @@ final class FileButton: HoverButton {
     override func draw(_ dirtyRect: NSRect) {
         let pressed = isEnabled && isHighlighted
         let amount: CGFloat = pressed ? 0.10 : (hovered && isEnabled ? 0.08 : 0)
-        let face = gold.blended(withFraction: amount, of: pressed ? .black : .white) ?? gold
+        let face = gold.blended(withFraction: amount, of: .black) ?? gold
         face.withAlphaComponent(isEnabled ? 1 : 0.55).setFill()
         let shape = NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6)
         shape.fill()
@@ -34,9 +34,8 @@ final class FileButton: HoverButton {
             NSGraphicsContext.restoreGraphicsState()
         }
         let size = attributedTitle.size()
-        let offset: CGFloat = pressed ? (isFlipped ? 1 : -1) : 0
         attributedTitle.draw(at: NSPoint(x: round(bounds.midX - size.width / 2),
-                                         y: round(bounds.midY - size.height / 2) + offset))
+                                         y: round(bounds.midY - size.height / 2)))
     }
 }
 
