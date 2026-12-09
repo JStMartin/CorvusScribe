@@ -90,6 +90,22 @@ final class FilterSwitch: HoverButton {
 }
 
 final class DropView: NSView {
+    // Start on the window surface, outside the two-control Tab loop.
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { false }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 48 && event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+            let first = nextKeyView
+            let target = event.modifierFlags.contains(.shift) ? first?.nextValidKeyView : first
+            if let control = target, control.canBecomeKeyView {
+                window?.makeFirstResponder(control)
+            }
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+
     override var isFlipped: Bool { true }
     private let quill = Bundle.main.url(forResource: "Quill-Watermark", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
 
@@ -184,9 +200,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         window.autorecalculatesKeyViewLoop = false
         choose.focusRingType = .exterior
         clean.focusRingType = .exterior
+        view.nextKeyView = choose
         choose.nextKeyView = clean
         clean.nextKeyView = choose
-        window.initialFirstResponder = choose
+        window.initialFirstResponder = view
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
