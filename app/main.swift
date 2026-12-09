@@ -1,13 +1,32 @@
 import Cocoa
 
+private let gold = NSColor(srgbRed: 0.93, green: 0.74, blue: 0.47, alpha: 1)
+
+final class FilterSwitch: NSButton {
+    override func draw(_ dirtyRect: NSRect) {
+        let track = bounds.insetBy(dx: 1, dy: 1)
+        (state == .on ? gold : NSColor.darkGray).withAlphaComponent(isEnabled ? 1 : 0.5).setFill()
+        NSBezierPath(roundedRect: track, xRadius: 10, yRadius: 10).fill()
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: NSRect(x: state == .on ? track.maxX - 17 : track.minX + 2,
+                                    y: track.midY - 7.5, width: 15, height: 15)).fill()
+    }
+}
+
 final class DropView: NSView {
+    override var isFlipped: Bool { true }
     private let quill = Bundle.main.url(forResource: "Quill-Watermark", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
 
     override func draw(_ dirtyRect: NSRect) {
         NSColor(srgbRed: 0.063, green: 0.149, blue: 0.231, alpha: 1).setFill()
         bounds.fill()
-        let artwork = NSRect(x: bounds.maxX - 213, y: bounds.maxY - 189, width: 220, height: 220)
-        quill?.draw(in: artwork, from: .zero, operation: .sourceOver, fraction: 0.21)
+        NSGraphicsContext.saveGraphicsState()
+        NSRect(x: 0, y: 0, width: bounds.width, height: 208).clip()
+        let artwork = NSRect(x: bounds.maxX - 310, y: -44, width: 320, height: 320)
+        quill?.draw(in: artwork, from: .zero, operation: .sourceOver, fraction: 0.21,
+                    respectFlipped: true, hints: nil)
+        NSGraphicsContext.restoreGraphicsState()
+
     }
 
     var accept: ((URL) -> Void)?
@@ -21,14 +40,16 @@ final class DropView: NSView {
 }
 
 final class Controller: NSObject, NSApplicationDelegate {
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 530, height: 248),
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 322),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     let clean: NSButton = {
-        let button = NSButton(checkboxWithTitle: "Filler Filter", target: nil, action: nil)
+        let button = FilterSwitch(checkboxWithTitle: "Filler Filter", target: nil, action: nil)
+        button.setAccessibilityLabel("Filler Filter")
         button.state = .on
         return button
     }()
-    let status = NSTextField(wrappingLabelWithString: "Uses ElevenLabs credits. Saves TXT, SRT and VTT beside your file.")
+    let status = NSTextField(wrappingLabelWithString: "Uses ElevenLabs credits")
+    let outputs = NSTextField(labelWithString: "TXT · SRT · VTT beside your file")
     let choose = NSButton()
     var working = false
 
@@ -41,46 +62,48 @@ final class Controller: NSObject, NSApplicationDelegate {
         window.appearance = NSAppearance(named: .darkAqua)
         window.titlebarAppearsTransparent = true
         window.backgroundColor = NSColor(srgbRed: 0.063, green: 0.149, blue: 0.231, alpha: 1)
-        let title = NSTextField(labelWithString: "Drop an audio or video file")
-        title.font = .systemFont(ofSize: 18, weight: .semibold)
+        // Coordinates follow the fixed-size Midnight Quill window from the top left.
+        func place(_ control: NSView, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+            control.frame = NSRect(x: x, y: y, width: w, height: h)
+            view.addSubview(control)
+        }
+        func rule(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat) {
+            let line = NSBox()
+            line.boxType = .separator
+            place(line, x, y, width, 1)
+        }
+        let title = NSTextField(wrappingLabelWithString: "Drop an audio\nor video file")
+        title.font = .systemFont(ofSize: 40, weight: .bold)
+        place(title, 30, 30, 420, 104)
         choose.title = "Choose File…"
-        choose.bezelStyle = .rounded
-        choose.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
-        choose.imagePosition = .imageLeading
-        choose.bezelColor = NSColor(srgbRed: 0.84, green: 0.65, blue: 0.37, alpha: 1)
+        choose.isBordered = false
+        choose.wantsLayer = true
+        choose.layer?.backgroundColor = gold.cgColor
+        choose.layer?.cornerRadius = 8
+        choose.attributedTitle = NSAttributedString(string: choose.title, attributes: [
+            .foregroundColor: NSColor.black, .font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
         choose.target = self
         choose.action = #selector(pick)
+        place(choose, 32, 151, 128, 35)
+        rule(32, 208, 696)
+        let label = NSTextField(labelWithString: "Filler Filter")
+        label.font = .systemFont(ofSize: 15, weight: .semibold)
+        place(label, 30, 225, 240, 21)
         let hint = NSTextField(labelWithString: "Omit “uh” and “um” from the TXT transcript.")
-        hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        hint.textColor = .secondaryLabelColor
+        hint.font = .systemFont(ofSize: 13)
         clean.setAccessibilityHelp(hint.stringValue)
-        let divider = NSBox()
-        divider.boxType = .separator
-        status.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        status.maximumNumberOfLines = 3
-        status.isSelectable = true
-        for element in [title, choose, divider, clean, hint, status] {
-            element.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(element)
+        place(hint, 30, 248, 410, 20)
+        place(clean, 696, 234, 33, 20)
+        rule(0, 281, 760)
+        for field in [status, outputs] {
+            field.font = .systemFont(ofSize: 12)
+            field.textColor = .labelColor
         }
-        let leading = view.leadingAnchor
-        NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leading, constant: 24),
-            title.topAnchor.constraint(equalTo: view.topAnchor, constant: 25),
-            choose.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            choose.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 10),
-            divider.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            divider.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
-            divider.topAnchor.constraint(equalTo: choose.bottomAnchor, constant: 22),
-            clean.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            clean.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 16),
-            hint.leadingAnchor.constraint(equalTo: clean.leadingAnchor, constant: 20),
-            hint.topAnchor.constraint(equalTo: clean.bottomAnchor, constant: 3),
-            status.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            status.trailingAnchor.constraint(equalTo: divider.trailingAnchor),
-            status.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 20),
-            status.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8)
-        ])
+        status.isSelectable = true
+        outputs.alignment = .right
+        place(status, 30, 293, 696, 25)
+        place(outputs, 455, 293, 275, 25)
+        window.initialFirstResponder = view
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -100,6 +123,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     func start(_ url: URL) {
         guard !working else { NSSound.beep(); return }
         working = true
+        outputs.isHidden = true
         let arguments = ["file", url.path] + (clean.state == .on ? [] : ["--verbatim"])
         clean.isEnabled = false
         choose.isEnabled = false
@@ -122,6 +146,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 self.working = false
                 self.clean.isEnabled = true
                 self.choose.isEnabled = true
+                self.status.toolTip = message
                 self.status.stringValue = message
             }
         }
