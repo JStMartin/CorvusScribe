@@ -90,6 +90,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         rule(32, 208, 696)
         let label = NSTextField(labelWithString: "Filler Filter")
         label.font = .systemFont(ofSize: 15, weight: .semibold)
+        label.textColor = .white
         place(label, 30, 225, 240, 21)
         let hint = NSTextField(labelWithString: "Omit “uh” and “um” from the TXT transcript.")
         hint.font = .systemFont(ofSize: 13)
