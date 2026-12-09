@@ -95,7 +95,7 @@ final class DropView: NSView {
     override var canBecomeKeyView: Bool { false }
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 48 && event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+        if window?.firstResponder === self && event.keyCode == 48 && event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
             let first = nextKeyView
             let target = event.modifierFlags.contains(.shift) ? first?.nextValidKeyView : first
             if let control = target, control.canBecomeKeyView {
