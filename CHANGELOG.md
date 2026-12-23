@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.2.1 · Midnight Quill
+
+- The Mac window shows the provider on the left, TXT · SRT · VTT in the center and the installed version on the right.
+- Transcripts and captions still save beside the recording. The CLI and transcription behavior are unchanged.
+
 ## 1.2.0 · Midnight Quill
 
 - Drop an audio or video file onto the native Mac window, or use the keyboard to choose a file and toggle Filler Filter.

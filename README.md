@@ -39,8 +39,10 @@ An illustrative interview excerpt shows the difference.
 ## Mac app
 
 <p align="center">
-  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe on macOS with the raven watermark, Choose File button and Filler Filter enabled">
+  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe on macOS with Filler Filter enabled and a footer showing Using ElevenLabs API, TXT · SRT · VTT and v1.2.1">
 </p>
+
+The footer shows the transcription provider, output formats and installed app version. The provider label does not verify your API key.
 
 Start with a local audio or video file containing **one audio track**. The desktop app uses English. Use the CLI to select another language.
 

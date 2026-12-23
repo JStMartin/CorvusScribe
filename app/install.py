@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     shutil.copy2(source.parent / "assets/Quill-Watermark.png", resources)
     identifier = "io.github.JStMartin.CorvusScribe"
     info = dict(CFBundleDisplayName="Corvus Scribe", CFBundleName="Corvus Scribe", CFBundleIdentifier=identifier, CFBundleExecutable="Corvus Scribe",
-                CFBundlePackageType="APPL", CFBundleIconFile=icon, CFBundleVersion="3", CFBundleShortVersionString="1.2.0",
+                CFBundlePackageType="APPL", CFBundleIconFile=icon, CFBundleVersion="4", CFBundleShortVersionString="1.2.1",
                 NSHighResolutionCapable=True, CFBundleDocumentTypes=[dict(CFBundleTypeName="Audio or Video",
                 CFBundleTypeRole="Viewer", LSHandlerRank="Alternate", LSItemContentTypes=["public.audio","public.movie"])])
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))

@@ -146,8 +146,9 @@ final class Controller: NSObject, NSApplicationDelegate {
         button.state = .on
         return button
     }()
-    let status = NSTextField(wrappingLabelWithString: "Uses ElevenLabs credits")
-    let outputs = NSTextField(labelWithString: "TXT · SRT · VTT beside your file")
+    private static let providerName = "ElevenLabs"
+    let status = NSTextField(wrappingLabelWithString: "Using \(Controller.providerName) API")
+    let outputs = NSTextField(labelWithString: "TXT · SRT · VTT")
     let choose = FileButton()
     var working = false
 
@@ -193,14 +194,18 @@ final class Controller: NSObject, NSApplicationDelegate {
         place(hint, 30, 248, 410, 20)
         place(clean, 696, 234, 33, 20)
         rule(0, 281, 760)
-        for field in [status, outputs] {
+        let release = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let version = NSTextField(labelWithString: release.map { "v\($0)" } ?? "")
+        for field in [status, outputs, version] {
             field.font = .systemFont(ofSize: 12)
             field.textColor = .labelColor
         }
         status.isSelectable = true
-        outputs.alignment = .right
-        place(status, 30, 293, 696, 25)
-        place(outputs, 455, 293, 275, 25)
+        outputs.alignment = .center
+        version.alignment = .right
+        place(status, 30, 293, 280, 25)
+        place(outputs, 320, 293, 120, 25)
+        place(version, 630, 293, 100, 25)
         window.autorecalculatesKeyViewLoop = false
         choose.focusRingType = .exterior
         clean.focusRingType = .exterior
@@ -257,7 +262,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             guard confirm.runModal() == .alertSecondButtonReturn else { return }
             result = SecItemUpdate(query as CFDictionary, value as CFDictionary)
         }
-        status.stringValue = result == errSecSuccess ? "Saved to Keychain • Uses ElevenLabs credits" :
+        status.stringValue = result == errSecSuccess ? "Saved to Keychain • Using \(Self.providerName) API" :
             "Keychain error \(result). Retry with ⌘,."
     }
     @objc func pick() {
@@ -276,6 +281,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard !working else { NSSound.beep(); return }
         working = true
         outputs.isHidden = true
+        status.frame.size.width = 590
         let arguments = ["file", url.path] + (clean.state == .on ? [] : ["--verbatim"])
         clean.isEnabled = false
         choose.isEnabled = false
