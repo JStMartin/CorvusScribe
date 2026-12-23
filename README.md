@@ -1,8 +1,7 @@
 <p align="center">
-  <img src="assets/Corvus-Scribe.png" alt="" width="104">
+  <img src="docs/Social-Preview.png" width="100%" alt="Corvus Scribe for macOS and Linux — Turn recordings into transcripts and captions. TXT, SRT, VTT and JSON.">
 </p>
-<h1 align="center">Corvus Scribe</h1>
-<p align="center"><strong>One recording. A readable transcript and captions that keep the original words.</strong></p>
+
 <p align="center">
   <a href="#mac-app">Mac app</a> &nbsp;·&nbsp;
   <a href="#portable-cli">Portable CLI</a> &nbsp;·&nbsp;
@@ -11,16 +10,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe on macOS with the raven watermark, Choose File button and Filler Filter enabled">
-</p>
-
-<p align="center">
   <a href="https://github.com/JStMartin/CorvusScribe/actions/workflows/offline.yml"><img alt="Offline tests" src="https://github.com/JStMartin/CorvusScribe/actions/workflows/offline.yml/badge.svg?branch=main"></a>
 </p>
 
-Drop an interview, lecture or screen recording into the Mac app. Corvus Scribe extracts the audio, sends it to **ElevenLabs Scribe v3**, then writes a transcript and two subtitle files next to the recording. For scripts and batch workflows, the portable command line exports speaker labels and word timings.
+Drop an interview, lecture or screen recording into the Mac app. Corvus Scribe extracts the audio, sends it to a speech-to-text API and saves a timestamped transcript and two subtitle files beside the recording. For scripted workflows, the portable CLI exports speaker labels and word timings.
 
-**New transcriptions use your ElevenLabs credits.** A saved response can be rendered again locally, even if you rename or move the recording.
+**Current provider:** ElevenLabs Scribe. New transcriptions use your ElevenLabs credits. You can regenerate files from a saved response locally, even after moving or renaming the recording.
 
 | Choose your workflow | Runs on | Output |
 | --- | --- | --- |
@@ -40,6 +35,10 @@ An illustrative interview excerpt shows the difference.
 | Both versions | Uh-huh, right down to the last frame. |
 
 ## Mac app
+
+<p align="center">
+  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe on macOS with the raven watermark, Choose File button and Filler Filter enabled">
+</p>
 
 Start with a local audio or video file containing **one audio track**. The desktop app uses English. Use the CLI to select another language.
 
@@ -100,7 +99,7 @@ flowchart LR
     A[Recording] --> B{Local receipt}
     B -->|Matching response| C[Render locally]
     B -->|New online job| D[Extract mono AAC]
-    D --> E[ElevenLabs Scribe v3]
+    D --> E[Speech-to-text API]
     E --> F[Save response]
     F --> C
     B -->|Uncertain submission| G[Stop for review]
@@ -112,7 +111,7 @@ A SHA-256 fingerprint follows a file across renames. Re-encoding changes the fin
 
 ## Privacy and billing
 
-- Audio goes directly to ElevenLabs for new recognition. Only process recordings you have permission to share. Review the [ElevenLabs privacy policy](https://elevenlabs.io/privacy-policy) before uploading sensitive material.
+- For new transcriptions, Corvus Scribe sends the extracted audio directly to ElevenLabs. Only process recordings you have permission to share. Review the [ElevenLabs privacy policy](https://elevenlabs.io/privacy-policy) before uploading sensitive material.
 - Saved responses, timings and exported text can contain the full conversation. Protect them like the source recording. See [storage, credentials and recovery](docs/Operations.md).
 - The CLI reports credit estimates and account usage when available. Other activity can affect the difference. Check your provider account for actual charges.
 
