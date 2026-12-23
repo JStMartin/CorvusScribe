@@ -13,14 +13,16 @@
   <a href="https://github.com/JStMartin/CorvusScribe/actions/workflows/offline.yml"><img alt="Offline tests" src="https://github.com/JStMartin/CorvusScribe/actions/workflows/offline.yml/badge.svg?branch=main"></a>
 </p>
 
-Drop an interview, lecture or screen recording into the Mac app. Corvus Scribe extracts the audio, sends it to a speech-to-text API and saves a timestamped transcript and two subtitle files beside the recording. For scripted workflows, the portable CLI exports speaker labels and word timings.
+Drop an interview, lecture or screen recording into the Mac app. Corvus Scribe extracts the audio, sends it to a speech-to-text API and saves a timestamped transcript and two subtitle files beside the recording.
+
+The Mac app and the command line both request speaker detection and word-level timing. The Mac app uses that data to time captions and label speakers automatically. The CLI also saves the underlying word timings in JSON for use in scripts.
 
 **Current provider:** ElevenLabs Scribe. New transcriptions use your ElevenLabs credits. You can regenerate files from a saved response locally, even after moving or renaming the recording.
 
 | Choose your workflow | Runs on | Output |
 | --- | --- | --- |
-| [Desktop](#mac-app) · drag and drop | macOS · Swift and AppKit | Timestamped TXT, SRT and WebVTT |
-| [Command line](#portable-cli) · one file per invocation | macOS and Linux · Python 3.9+ | Timestamped TXT and JSON with word timings |
+| [Desktop](#mac-app) · drag and drop | macOS · Swift and AppKit | Speaker-labeled TXT, SRT and WebVTT with timestamps |
+| [Command line](#portable-cli) · one file per invocation | macOS and Linux · Python 3.9+ | Timestamped TXT with optional speaker labels, plus word-level JSON |
 
 ## Keep the captions faithful
 
@@ -80,6 +82,8 @@ Provide `ELEVENLABS_API_KEY` through your secret manager. The CLI needs subscrip
 # Offline · requires a matching local response and unused output names
 ./corvus-scribe Interview.mov Review.txt --offline --diarize
 ```
+
+Use `--diarize` to show speaker labels such as `S1` and `S2` in the CLI transcript. Without it, the TXT omits labels. The JSON preserves the speaker IDs and word timings returned by the provider in either mode.
 
 The first command writes `Interview.txt` and `Interview.json`. The second writes `Review.txt` and `Review.json`. Use `--lang` with a language code for another language. Use the same language when recovering a saved job.
 

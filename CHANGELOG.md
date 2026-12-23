@@ -4,8 +4,8 @@
 
 - Drop an audio or video file onto the native Mac window, or use the keyboard to choose a file and toggle Filler Filter.
 - Save an ElevenLabs key in macOS Keychain at first launch or from the app menu.
-- Export a cleaned or verbatim TXT alongside SRT and WebVTT captions.
-- Run the portable command on macOS or Linux for speaker-labeled text and word-level JSON.
+- Get automatic speaker labels in the Mac app’s cleaned or verbatim TXT, SRT and WebVTT files.
+- Export word timings as JSON on macOS or Linux. Add `--diarize` to show speaker labels in the CLI transcript.
 - Recover compatible saved responses locally. Uncertain submissions stop for review.
 - Build into a separate directory without replacing an installed app.
 
