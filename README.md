@@ -1,60 +1,127 @@
-# Corvus Scribe
+<p align="center">
+  <img src="assets/Corvus-Scribe.png" alt="" width="104">
+</p>
+<h1 align="center">Corvus Scribe</h1>
+<p align="center"><strong>One recording. A readable transcript and captions that keep the original words.</strong></p>
+<p align="center">
+  <a href="#mac-app">Mac app</a> &nbsp;·&nbsp;
+  <a href="#portable-cli">Portable CLI</a> &nbsp;·&nbsp;
+  <a href="#how-recovery-works">Recovery</a> &nbsp;·&nbsp;
+  <a href="https://github.com/JStMartin/CorvusScribe/releases">Releases</a>
+</p>
 
-The Midnight Quill window pairs a navy background and raven watermark with native macOS controls. Drop one local audio or video file into the window, or click **Choose File…**. Corvus Scribe prepares mono AAC, sends it directly to ElevenLabs batch Scribe v3 and saves timestamped TXT, SRT and WebVTT alongside the source. New submissions use ElevenLabs credits.
+<p align="center">
+  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe on macOS with the raven watermark, Choose File button and Filler Filter enabled">
+</p>
 
-Use Tab or Shift-Tab to move between **Choose File…** and **Filler Filter**. Press Space to activate the focused control.
+<p align="center">
+  <a href="https://github.com/JStMartin/CorvusScribe/actions/workflows/offline.yml"><img alt="Offline tests" src="https://github.com/JStMartin/CorvusScribe/actions/workflows/offline.yml/badge.svg?branch=main"></a>
+</p>
 
-**Filler Filter** starts enabled and omits standalone “uh” and “um” sounds from the TXT transcript. Clear it for a separate `_Transcript_Verbatim.txt`. The cleaned TXT preserves affirmations such as “uh-huh.” Captions always preserve the words returned by Scribe. A matching saved response can regenerate the outputs without a second upload.
+Drop an interview, lecture or screen recording into the Mac app. Corvus Scribe extracts the audio, sends it to **ElevenLabs Scribe v3**, then writes a transcript and two subtitle files next to the recording. For scripts and batch workflows, the portable command line exports speaker labels and word timings.
 
-## Install
+**New transcriptions use your ElevenLabs credits.** A saved response can be rendered again locally, even if you rename or move the recording.
 
-Requires macOS, the Xcode command-line tools (Swift and system Python 3), and FFmpeg/ffprobe on the app’s executable search path. The installer builds and ad-hoc signs a native AppKit window. Install between transcription jobs.
+| Choose your workflow | Runs on | Output |
+| --- | --- | --- |
+| [Desktop](#mac-app) · drag and drop | macOS · Swift and AppKit | Timestamped TXT, SRT and WebVTT |
+| [Command line](#portable-cli) · one file per invocation | macOS and Linux · Python 3.9+ | Timestamped TXT and JSON with word timings |
+
+## Keep the captions faithful
+
+The Mac app’s **Filler Filter** removes standalone “uh” and “um” hesitations from the reading copy. It preserves expressions like “uh-huh.” The captions keep the words returned by the speech model. Turn the filter off to make a separate verbatim TXT from the same saved response.
+
+An illustrative interview excerpt shows the difference.
+
+| Output | Excerpt |
+| --- | --- |
+| Captions and verbatim TXT | Um, did you keep the original take? |
+| Filtered TXT | Did you keep the original take? |
+| Both versions | Uh-huh, right down to the last frame. |
+
+## Mac app
+
+Start with a local audio or video file containing **one audio track**. The desktop app uses English. Use the CLI to select another language.
+
+1. Install the Xcode Command Line Tools and FFmpeg with ffprobe. With Homebrew installed, use `brew install ffmpeg`.
+2. Download the Apple Silicon ZIP from [Releases](https://github.com/JStMartin/CorvusScribe/releases) when available, or build from source below.
+3. Open **Corvus Scribe**. Save your ElevenLabs API key in macOS Keychain when prompted. To change it later, choose **ElevenLabs API Key…** in the app menu or press **⌘,**.
+4. Drop a file on the window or click **Choose File…**. Selecting a new recording starts a billable transcription. Use Tab, Shift-Tab and Space to operate the controls from the keyboard.
+
+For `Interview.mov`, look beside the original for `Interview_Transcript.txt`, `Interview.srt` and `Interview.vtt`. Switching off the filter produces `Interview_Transcript_Verbatim.txt`.
+
+### Build from source
+
+The Mac build uses system Python 3 and Swift. The app looks for FFmpeg and ffprobe in the standard Homebrew and system paths.
 
 ```sh
-/usr/bin/python3 -B -m unittest discover -s tests
+git clone https://github.com/JStMartin/CorvusScribe.git
+cd CorvusScribe
+/usr/bin/python3 -B app/install.py
+open "dist/Corvus Scribe.app"
 ```
 
-The app uses the existing **Keychain service `Corvus`, account `ElevenLabs`**. It also accepts the existing environment variable `CORVUS_ELEVENLABS_API_KEY` when supplied to its process. Corvus itself is unnecessary. macOS may ask the new build for access to the folder holding the input and outputs.
+The build refuses to replace an existing app. Pass `--output-dir` with a fresh directory for another build. The app is ad-hoc signed and has no Apple notarization. If macOS blocks the download, review the source and build locally.
 
-## Production releases
+## Portable CLI
 
-
-## Command line
-
-```sh
-scribe="$HOME/Applications/Corvus Scribe.app/Contents/Resources/transcribe"
-"$scribe" file "/path/to/recording.mp4"
-"$scribe" file "/path/to/recording.mp4" --verbatim
-```
-
-
-## Portable command line
-
-
-Use Python 3.9+ with FFmpeg and FFprobe on PATH. No pip install or Mac GUI is required for the CLI. From an authenticated GitHub CLI in a fresh directory, download and check the executable. Alternatively copy just the one file from the Mac app.
+Requires Python 3.9+, FFmpeg and ffprobe on your PATH. No pip packages required. From the repository root, build the single executable and inspect its options without an API key.
 
 ```sh
-grep '  corvus-scribe$' SHA256SUMS | shasum -a 256 -c -
-chmod +x corvus-scribe
+python3 -B app/build_cli.py ./corvus-scribe
 ./corvus-scribe --help
 ```
 
+Provide `ELEVENLABS_API_KEY` through your secret manager. The CLI needs subscription read access for credit checks and speech-to-text access for new jobs. On macOS it can also read the app’s Keychain entry.
+
 ```sh
-cp "$HOME/Applications/Corvus Scribe.app/Contents/Resources/corvus-scribe" ./
-./corvus-scribe --offline recording.mp4 recovered.txt --diarize
+# Online · sends audio to ElevenLabs and uses credits for a new job
+./corvus-scribe Interview.mov --diarize
+
+# Offline · requires a matching local response and unused output names
+./corvus-scribe Interview.mov Review.txt --offline --diarize
 ```
 
-A new online submission uses paid ElevenLabs credits. Use `./corvus-scribe recording.mp4 --diarize` only with approval. For another language supply `--lang` with its language code. Agents must enforce their own approval and spending rules. The CLI reads CORVUS_ELEVENLABS_API_KEY then ELEVENLABS_API_KEY, with macOS Keychain fallback. Supply secrets through the host secret manager. Online preflight needs subscription read access and new jobs need speech-to-text access. Credit differences can include other concurrent usage.
+The first command writes `Interview.txt` and `Interview.json`. The second writes `Review.txt` and `Review.json`. Use `--lang` with a language code for another language. Use the same language when recovering a saved job.
 
+Example CLI output with speaker labels
 
-The CLI shares the engine, lock, submission receipts and saved responses with the Mac app on the same account. Linux uses ~/.local/share/corvus-scribe/. Receipts are local and do not travel inside the executable. Coordinate job ownership before changing machines. Use --offline to recover from the local store with no upload. An uncertain submission requires reconciliation before any retry.
+```text
+[00:00:04] S1: Um, did you keep the original take?
+[00:00:07] S2: Uh-huh, right down to the last frame.
+```
 
-Build a fresh standalone file with `python3 -B app/build_cli.py ./corvus-scribe`. Package the app with the same revision and compare its embedded executable against this file before publishing.
+## How recovery works
 
-## Source and recovery
+If you lose a subtitle file, drop the same recording into the Mac app again. Corvus checks the file contents and saved settings before deciding whether it needs a new request. For a strict guarantee of no upload, use the CLI’s `--offline` mode.
 
+```mermaid
+flowchart LR
+    A[Recording] --> B{Local receipt}
+    B -->|Matching response| C[Render locally]
+    B -->|New online job| D[Extract mono AAC]
+    D --> E[ElevenLabs Scribe v3]
+    E --> F[Save response]
+    F --> C
+    B -->|Uncertain submission| G[Stop for review]
+    C --> H[Mac · TXT + SRT + VTT]
+    C --> I[CLI · TXT + JSON]
+```
 
-Corvus stores private data under `~/Library/Application Support/Corvus Scribe/`. SHA-256 of the original media identifies the job across moves and renames. A re-encode is a different file. Receipts holds the permanent submission markers. Recovery holds compressed provider replies and SHA-256 checksums. Jobs holds locks, timing data and render metadata. A legacy structured transcript without an identical current renderer is archived losslessly. Keep these directories together.
+A SHA-256 fingerprint follows a file across renames. Re-encoding changes the fingerprint. A per-file lock prevents simultaneous submissions in the same local store. If a request may have reached the provider but no response was saved, Corvus stops. Check the provider’s usage records before attempting another submission.
 
+## Privacy and billing
 
-Maintenance runs during transcription and restore, or explicitly with `maintain`. Verified reproducible internal TXT, SRT and VTT older than 30 days go to Trash. Delivered files stay beside the media. Temporary upload workspaces are removed on normal exit. Review workspaces flagged after seven days in Logs/errors.log. Logs rotate at 1 MiB with three archives each. Successful deployments keep three Corvus deployment backups in Backups. Expired copies go to Trash. No scheduled background service is required.
+- Audio goes directly to ElevenLabs for new recognition. Only process recordings you have permission to share. Review the [ElevenLabs privacy policy](https://elevenlabs.io/privacy-policy) before uploading sensitive material.
+- Saved responses, timings and exported text can contain the full conversation. Protect them like the source recording. See [storage, credentials and recovery](docs/Operations.md).
+- The CLI reports credit estimates and account usage when available. Other activity can affect the difference. Check your provider account for actual charges.
+
+## Development
+
+[Contributing and tests](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
+
+This distribution preserves earlier development history with environment-specific references removed. Historical revisions may depend on earlier tooling. Use the current branch or a reviewed release for builds.
+
+### License
+
+No open-source license has been granted. See [usage and redistribution](docs/Operations.md#usage-and-redistribution).

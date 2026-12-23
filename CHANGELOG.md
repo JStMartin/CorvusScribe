@@ -1,0 +1,14 @@
+# Release notes
+
+## 1.2.0 · Midnight Quill
+
+- Drop an audio or video file onto the native Mac window, or use the keyboard to choose a file and toggle Filler Filter.
+- Save an ElevenLabs key in macOS Keychain at first launch or from the app menu.
+- Export a cleaned or verbatim TXT alongside SRT and WebVTT captions.
+- Run the portable command on macOS or Linux for speaker-labeled text and word-level JSON.
+- Recover compatible saved responses locally. Uncertain submissions stop for review.
+- Build into a separate directory without replacing an installed app.
+
+The Apple Silicon ZIP requires system Python 3, FFmpeg and ffprobe. The app is ad-hoc signed and has no Apple notarization. The portable CLI requires Python 3.9+ and FFmpeg with ffprobe. New transcription requests send audio to ElevenLabs and use credits.
+
+See [the setup guide](README.md) and [download verification](docs/Operations.md#verify-a-release).

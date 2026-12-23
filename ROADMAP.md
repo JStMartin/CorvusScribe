@@ -1,27 +1,12 @@
-# Corvus Scribe · Standalone distribution roadmap
+# Corvus Scribe roadmap
 
+The current app supports one local file at a time, timestamped transcripts, caption export and recovery from saved responses. The CLI adds language selection and structured JSON.
 
-## 1. Make the existing app portable
+The items below are proposals. No delivery dates are committed.
 
-Start with the installed app described in [README.md](README.md). Today the build uses Swift command-line tools, the launcher runs system Python, and media preparation finds FFmpeg and ffprobe on PATH. Compile the window at release time. Package a private, pinned Python runtime with the engine, rendering helpers and licensed FFmpeg/ffprobe builds. Resolve executables relative to the bundle. Record versions, architectures, redistribution notices and checksums. Sign nested executables before signing the app, notarize, staple and distribute a DMG. Declare the macOS versions and architectures actually tested.
-
-
-## 2. Preserve the file and billing contract
-
-Keep the GUI drop target, file picker, default-on Filler Filter switch and CLI actions `file`, `intake` and `usage`. Keep audio-only mono AAC preparation, batch Scribe, word timings, speakers, recording-relative timestamps, cleaned TXT and faithful SRT/WebVTT. Turning off the switch produces a separate verbatim TXT. Preserve existing output conflicts, media fingerprints, per-file locks, submission markers and reuse of saved responses. An ambiguous paid request must remain reviewable.
-
-
-## 3. Let an LLM request a transcription
-
-Bundle a small Model Context Protocol (MCP) adapter that calls the engine. Proposed operations are estimate, submit, status and read transcript. The local file picker or an explicitly authorized folder supplies an opaque file ID. An estimate returns duration and estimated cost. Submit returns a job ID promptly. Repeated calls for the same authorized job reuse the receipt. Reading a transcript shares text only when the user authorizes that client. Keep media, API keys and unrestricted filesystem paths out of tool responses.
-
-
-## Release gates
-
-- On a clean supported Mac, install from the release image, choose a file in Finder and produce the three outputs without a shell setup. Check denied folder access and a missing credential produce actionable messages.
-- Check same-job retries, an interrupted upload, conflicting files and temporary-audio cleanup. Qualify one fresh paid submission only with explicit test authorization.
-- For each advertised client, estimate a job, approve one submission, retrieve the correct result and revoke the pairing. A second user must be unable to read it. A Mac that is offline must report unavailable.
-
-## Cross-platform CLI
-
-Version 1.1 ships one Python executable inside the Mac bundle and separately for macOS and Linux. The shared submission engine protects receipts across local entry points. Python and FFmpeg remain external dependencies. Notarization and dependency bundling remain future work.
+| Priority | Improvement | Acceptance check |
+| --- | --- | --- |
+| 1 | Simplify Mac installation | Launch a signed, notarized download on a clean Mac without a development checkout. Verify redistribution terms for bundled dependencies. |
+| 2 | Make recovery visible | Show whether a selected recording can be rendered locally before starting a paid request. |
+| 3 | Bring language selection to the Mac app | Match the CLI language setting and explain mismatches with existing receipts. |
+| 4 | Support scripted integrations | Provide documented machine-readable job status and version output without exposing credentials or transcript content. |
