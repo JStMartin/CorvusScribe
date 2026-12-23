@@ -28,7 +28,7 @@ def from_env(environ=None) -> str | None:
 
 
 def from_keychain() -> str | None:
-    """macOS Keychain service Corvus, account ElevenLabs. No-op on other systems."""
+    """macOS Keychain service Corvus Scribe, account ElevenLabs. No-op on other systems."""
     if platform.system() != "Darwin":
         return None
     result = subprocess.run(

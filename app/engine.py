@@ -19,13 +19,13 @@ SETTINGS = dict(model_id="scribe_v3", timestamps_granularity="word", diarize=Tru
 
 
 def key():
-    value = os.environ.get("CORVUS_ELEVENLABS_API_KEY")
+    value = os.environ.get("CORVUS_ELEVENLABS_API_KEY") or os.environ.get("ELEVENLABS_API_KEY")
     if not value:
         result = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", "Corvus Scribe",
                                  "-a", "ElevenLabs", "-w"], capture_output=True, text=True)
         value = result.stdout.strip() if result.returncode == 0 else ""
     if not value or not value.isascii() or any(c.isspace() for c in value):
-        raise ValueError("The ElevenLabs Keychain credential is unavailable.")
+        raise ValueError("Set your ElevenLabs API key in the app menu (⌘,).")
     return value
 
 

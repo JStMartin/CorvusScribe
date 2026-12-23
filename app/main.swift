@@ -1,4 +1,5 @@
 import Cocoa
+import Security
 
 private let gold = NSColor(srgbRed: 0.93, green: 0.74, blue: 0.47, alpha: 1)
 
@@ -212,6 +213,52 @@ final class Controller: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         window.makeFirstResponder(view)
+        submenu.insertItem(withTitle: "ElevenLabs API Key…", action: #selector(configureKey),
+                           keyEquivalent: ",", at: 0).target = self
+        let env = ProcessInfo.processInfo.environment
+        if !UserDefaults.standard.bool(forKey: "OfferedKeySetup"),
+           (env["ELEVENLABS_API_KEY"] ?? "").isEmpty,
+           (env["CORVUS_ELEVENLABS_API_KEY"] ?? "").isEmpty {
+            UserDefaults.standard.set(true, forKey: "OfferedKeySetup")
+            DispatchQueue.main.async { self.configureKey() }
+        }
+    }
+
+    @objc func configureKey() {
+        guard !working else { NSSound.beep(); return }
+        let prompt = NSAlert()
+        prompt.messageText = "Connect to ElevenLabs"
+        prompt.informativeText = "Save your API key in macOS Keychain. New transcriptions send audio to ElevenLabs and use credits. You can skip setup for local recovery."
+        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        field.placeholderString = "ElevenLabs API key"
+        prompt.accessoryView = field
+        prompt.addButton(withTitle: "Save Key")
+        prompt.addButton(withTitle: "Cancel")
+        prompt.window.initialFirstResponder = field
+        defer { field.stringValue = "" }
+        guard prompt.runModal() == .alertFirstButtonReturn else { return }
+        let key = field.stringValue
+        guard !key.isEmpty, key.utf8.allSatisfy({ (33...126).contains($0) }) else {
+            status.stringValue = "Enter a key without spaces. Retry with ⌘,."
+            return
+        }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "Corvus Scribe",
+            kSecAttrAccount as String: "ElevenLabs"
+        ]
+        let value = [kSecValueData as String: Data(key.utf8)]
+        var result = SecItemAdd(query.merging(value) { _, new in new } as CFDictionary, nil)
+        if result == errSecDuplicateItem {
+            let confirm = NSAlert()
+            confirm.messageText = "Replace the existing Corvus Scribe API key?"
+            confirm.addButton(withTitle: "Cancel")
+            confirm.addButton(withTitle: "Replace")
+            guard confirm.runModal() == .alertSecondButtonReturn else { return }
+            result = SecItemUpdate(query as CFDictionary, value as CFDictionary)
+        }
+        status.stringValue = result == errSecSuccess ? "Saved to Keychain • Uses ElevenLabs credits" :
+            "Keychain error \(result). Retry with ⌘,."
     }
     @objc func pick() {
         let panel = NSOpenPanel()
@@ -265,6 +312,12 @@ menu.addItem(item)
 let submenu = NSMenu()
 submenu.addItem(withTitle: "Quit Corvus Scribe", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 item.submenu = submenu
+let edit = NSMenuItem()
+menu.addItem(edit)
+let edits = NSMenu(title: "Edit")
+edits.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+edits.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+edit.submenu = edits
 app.mainMenu = menu
 let controller = Controller()
 app.delegate = controller

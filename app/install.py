@@ -6,10 +6,17 @@ import plistlib
 import shutil
 import subprocess
 import tempfile
+import argparse
 
 source = Path(__file__).resolve().parent
 helpers = source / "helpers"
-destination = Path.home() / "Applications/Corvus Scribe.app"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--output-dir", type=Path, default=Path("dist"))
+output = parser.parse_args().output_dir.resolve()
+output.mkdir(parents=True, exist_ok=True)
+destination = output / "Corvus Scribe.app"
+if destination.exists() or destination.is_symlink():
+    parser.error("Choose an empty output directory with --output-dir.")
 with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     bundle = Path(work) / destination.name
     contents = bundle / "Contents"
@@ -29,21 +36,11 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     shutil.copy2(source.parent / "assets/Quill-Watermark.png", resources)
     identifier = "io.github.JStMartin.CorvusScribe"
     info = dict(CFBundleDisplayName="Corvus Scribe", CFBundleName="Corvus Scribe", CFBundleIdentifier=identifier, CFBundleExecutable="Corvus Scribe",
-                CFBundlePackageType="APPL", CFBundleIconFile=icon, CFBundleVersion="2", CFBundleShortVersionString="1.1",
+                CFBundlePackageType="APPL", CFBundleIconFile=icon, CFBundleVersion="3", CFBundleShortVersionString="1.2.0",
                 NSHighResolutionCapable=True, CFBundleDocumentTypes=[dict(CFBundleTypeName="Audio or Video",
                 CFBundleTypeRole="Viewer", LSHandlerRank="Alternate", LSItemContentTypes=["public.audio","public.movie"])])
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     subprocess.run(["codesign","--force","--sign","-",str(bundle)],check=True)
     subprocess.run(["codesign", "--verify", "--strict", str(bundle)], check=True)
-    previous = Path(work) / "previous.app"
-    if destination.exists():
-        if plistlib.loads((destination / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"] != identifier:
-            raise ValueError("An unrelated Corvus Scribe.app already exists.")
-        destination.rename(previous)
-    try:
-        bundle.rename(destination)
-    except OSError:
-        if previous.exists():
-            previous.rename(destination)
-        raise
+    bundle.rename(destination)
 print(destination)

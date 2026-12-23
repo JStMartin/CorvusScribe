@@ -39,14 +39,16 @@ def retain(latest):
 if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backup", type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--backup", type=Path)
+    source.add_argument("--directory", type=Path)
     parser.add_argument("--retire", action="store_true")
     args = parser.parse_args()
     storage.initialize()
     if args.backup:
         retain(args.backup)
     else:
-        queue = Path.home() / "Movies/Recordings"
+        queue = args.directory.resolve(strict=True)
         jobs = sorted(queue.rglob(".*.scribe"))
         for path in jobs:
             storage.migrate(path)
