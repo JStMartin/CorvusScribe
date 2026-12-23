@@ -30,7 +30,11 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as work:
     for name in ("subtitles", "media", "reading_transcript", "transcript"):
         shutil.copy2(helpers / (name + ".py"), resources)
     shutil.copy2(source / "transcribe", resources)
-    subprocess.run(["swiftc", str(source / "main.swift"), "-o", str(binaries / "Corvus Scribe")], check=True)
+    executable = binaries / "Corvus Scribe"
+    subprocess.run(["swiftc", "-file-prefix-map", f"{source}=app", "main.swift",
+                    "-o", str(executable)], cwd=source, check=True)
+    if bytes(source) in executable.read_bytes():
+        raise RuntimeError("The executable contains the local source directory.")
     icon = "Corvus-Scribe.icns"
     shutil.copy2(source.parent / "assets" / icon, resources / icon)
     shutil.copy2(source.parent / "assets/Quill-Watermark.png", resources)
