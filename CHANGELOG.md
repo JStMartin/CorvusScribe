@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.2.2 · Midnight Quill
+
+- The Mac window uses Corvus Navy. Choose File and the enabled Filler Filter switch use Champagne Gold at rest and Amber Gold on hover.
+- The app icon, CLI behavior and transcription formats are unchanged.
+
 ## 1.2.1 · Midnight Quill
 
 - The Mac window shows the provider on the left, TXT · SRT · VTT in the center and the installed version on the right.

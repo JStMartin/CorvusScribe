@@ -39,8 +39,10 @@ An illustrative interview excerpt shows the difference.
 ## Mac app
 
 <p align="center">
-  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe on macOS with Filler Filter enabled and a footer showing Using ElevenLabs API, TXT · SRT · VTT and v1.2.1">
+  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe v1.2.2 on macOS with a navy background, gold Choose File button and Filler Filter enabled">
 </p>
+
+Choose File and the enabled Filler Filter switch turn from Champagne Gold to Amber Gold when you move the pointer over them. Moving away restores Champagne Gold.
 
 The footer shows the transcription provider, output formats and installed app version. The provider label does not verify your API key.
 

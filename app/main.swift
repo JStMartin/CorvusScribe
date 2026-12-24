@@ -1,7 +1,12 @@
 import Cocoa
 import Security
 
-private let gold = NSColor(srgbRed: 0.93, green: 0.74, blue: 0.47, alpha: 1)
+// St. Martin Digital palette 03, in sRGB.
+private enum Palette {
+    static let corvusNavy = NSColor(srgbRed: 0x10 / 255, green: 0x26 / 255, blue: 0x3B / 255, alpha: 1)
+    static let champagneGold = NSColor(srgbRed: 0xDA / 255, green: 0xB7 / 255, blue: 0x7F / 255, alpha: 1)
+    static let amberGold = NSColor(srgbRed: 0xED / 255, green: 0xBD / 255, blue: 0x78 / 255, alpha: 1)
+}
 
 class HoverButton: NSButton {
     override var acceptsFirstResponder: Bool { isEnabled }
@@ -12,10 +17,12 @@ class HoverButton: NSButton {
         NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
     }
 
-    func faceColor(_ base: NSColor) -> NSColor {
-        let amount: CGFloat = isHighlighted ? 0.10 : (hovered ? 0.08 : 0)
-        let face = base.blended(withFraction: isEnabled ? amount : 0, of: .black) ?? base
-        return face.withAlphaComponent(isEnabled ? 1 : 0.55)
+    func faceColor(isOn: Bool = true) -> NSColor {
+        let base = isOn ? Palette.champagneGold : NSColor.darkGray
+        guard isEnabled else { return base.withAlphaComponent(0.55) }
+        if isHighlighted { return base.blended(withFraction: 0.10, of: .black) ?? base }
+        guard hovered else { return base }
+        return isOn ? Palette.amberGold : .gray
     }
 
     private var hoverArea: NSTrackingArea?
@@ -35,17 +42,8 @@ class HoverButton: NSButton {
 
 final class FileButton: HoverButton {
     override func draw(_ dirtyRect: NSRect) {
-        let pressed = isEnabled && isHighlighted
-        faceColor(gold).setFill()
-        let shape = NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6)
-        shape.fill()
-        if !pressed {
-            NSGraphicsContext.saveGraphicsState()
-            shape.addClip()
-            NSColor.white.withAlphaComponent(0.22).setFill()
-            NSRect(x: 0, y: isFlipped ? 0 : bounds.maxY - 1, width: bounds.width, height: 1).fill()
-            NSGraphicsContext.restoreGraphicsState()
-        }
+        faceColor().setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
         let size = attributedTitle.size()
         attributedTitle.draw(at: NSPoint(x: round(bounds.midX - size.width / 2),
                                          y: round(bounds.midY - size.height / 2)))
@@ -74,7 +72,7 @@ final class FilterSwitch: HoverButton {
 
     override func draw(_ dirtyRect: NSRect) {
         let track = bounds.insetBy(dx: 1, dy: 1)
-        faceColor(state == .on ? gold : .darkGray).setFill()
+        faceColor(isOn: state == .on).setFill()
         NSBezierPath(roundedRect: track, xRadius: 10, yRadius: 10).fill()
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
@@ -114,7 +112,7 @@ final class DropView: NSView {
     private let quill = Bundle.main.url(forResource: "Quill-Watermark", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(srgbRed: 0.063, green: 0.149, blue: 0.231, alpha: 1).setFill()
+        Palette.corvusNavy.setFill()
         bounds.fill()
         NSGraphicsContext.saveGraphicsState()
         NSRect(x: 0, y: 0, width: bounds.width, height: 208).clip()
@@ -160,7 +158,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         window.contentView = view
         window.appearance = NSAppearance(named: .darkAqua)
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = NSColor(srgbRed: 0.063, green: 0.149, blue: 0.231, alpha: 1)
+        window.backgroundColor = Palette.corvusNavy
         // Coordinates follow the fixed-size Midnight Quill window from the top left.
         func place(_ control: NSView, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
             control.frame = NSRect(x: x, y: y, width: w, height: h)
