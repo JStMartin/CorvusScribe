@@ -18,7 +18,6 @@ def stamp(seconds):
 def render(text, words, expected_count=None):
     if not words or (expected_count is not None and len(words) != expected_count):
         raise ValueError("Missing or incomplete word timings. Retrieve the full word list.")
-    # Match the provider's wording, punctuation and spacing, including adjacent tokens.
     text = " ".join(text.split())
     cursor = 0
     previous_start = 0

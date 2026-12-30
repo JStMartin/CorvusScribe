@@ -108,7 +108,6 @@ def transcribe(path, intake_only, verbatim=False, offline=False):
         text = "\n\n".join(f"[{stamp(a)}] {body}" for a,b,body in cues)+"\n"
         files = {path.with_suffix(ext): value for ext,value in subtitle_files(cues).items()}
         files[txt] = text if verbatim else reading_copy(text)
-        # Keep an older verbatim TXT intact when converting a legacy standalone delivery.
         if not verbatim and text != files[txt] and txt.is_file() and txt.read_bytes() == text.encode():
             cleaned = txt.with_name(path.stem + "_Transcript_Clean.txt")
             files[cleaned] = files.pop(txt)

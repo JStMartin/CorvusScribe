@@ -6,7 +6,6 @@ from urllib.request import Request, urlopen
 from engine import key
 import storage
 
-# Local Scribe v3 estimate. The analytics query still reports the real charge.
 V3_CREDITS_PER_MINUTE = Decimal("18.34")
 
 

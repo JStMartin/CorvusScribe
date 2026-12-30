@@ -159,7 +159,6 @@ class CliTests(unittest.TestCase):
 
     def test_success_writes_txt_json_and_cost_without_spend_caps(self):
         transport, opts = self.options([subscription(1000), speech(HELLO), subscription(1500)])
-        # Long file would have been refused by the old proposal; this path allows it.
         opts["probe_media"] = self.probe("7260")
         transcript, cost = transcribe(self.media, **opts)
         self.assertEqual(transcript.read_text(), "[00:00:00] Hello\n")

@@ -3,12 +3,10 @@ import re
 import sys
 from pathlib import Path
 
-# Preserve compounds, affirmations and explicit ticker symbols.
 FILLER = re.compile(
     r"(?<![\w$’'‐‑-])(?:uh+|um+)(?![\w’'‐‑-]|[ \t]+(?:huh|oh)\b)", re.I
 )
 CUE = re.compile(r"^(\[\d+:\d{2}:\d{2}\.\d{3}\] (?:\[speaker_[^\]]+\] )?)(.*)$")
-# A comma introducing a parenthetical filler belongs to the hesitation.
 HESITATION = re.compile(r"(?:,[ \t]+)?" + FILLER.pattern + r"(?:,(?=\s|$))?", re.I)
 
 

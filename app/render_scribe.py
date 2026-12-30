@@ -34,8 +34,6 @@ def normalize(raw, offset, limit):
             speaker = word.get("speaker_id")
             if speaker is not None and not isinstance(speaker, str):
                 raise ValueError("invalid speaker")
-            # Independent speakers may overlap. Preserve raw order/times and enforce
-            # monotonic starts only within each speaker's lane.
             if start < starts_by_speaker.get(speaker, -1):
                 raise ValueError("nonmonotonic speaker timing")
             starts_by_speaker[speaker] = start
@@ -108,7 +106,6 @@ def cues(transcript) -> list[dict[str, Any]]:
             current["text"] += item.prefix + item.text
             current["end"] = max(current["end"], item.end)
             current["ids"].append(item.id)
-    # Raw item order is preserved in JSON; subtitle projections require ordered starts.
     return sorted(result, key=lambda cue: cue["start"])
 
 
@@ -128,16 +125,14 @@ def render(transcript, *, numbered: bool = False) -> dict[str, bytes]:
         text = cue["text"].strip()
         body = text.replace("\r", " ").replace("\n", " ")
         label = cue["speaker"] or "unassigned"
-        # Subtitle markup is escaped; faithful text remains exact in raw JSON/TXT.
         subtitle = (
             f"[{label}] {body}".replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         )
         start, end = cue["start"], cue["end"]
-        # Subtitle formats require a visible interval. Raw timings are untouched.
         end = max(round(end * 1000), round(start * 1000) + 1) / 1000
         times = f"{stamp(start)} --> {stamp(end)}"
         if numbered:
-            speaker = _one_line(label).replace("|", "/")  # the one field a bar would split
+            speaker = _one_line(label).replace("|", "/")
             txt.append(f"{index} | {times} | {speaker} | {_one_line(text)}")
         else:
             txt.append(f"[{times}] [{label}] {body}")

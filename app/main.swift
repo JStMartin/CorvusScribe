@@ -1,7 +1,6 @@
 import Cocoa
 import Security
 
-// St. Martin Digital palette 03, in sRGB.
 private enum Palette {
     static let corvusNavy = NSColor(srgbRed: 0x10 / 255, green: 0x26 / 255, blue: 0x3B / 255, alpha: 1)
     static let champagneGold = NSColor(srgbRed: 0xDA / 255, green: 0xB7 / 255, blue: 0x7F / 255, alpha: 1)
@@ -159,7 +158,6 @@ final class Controller: NSObject, NSApplicationDelegate {
         window.appearance = NSAppearance(named: .darkAqua)
         window.titlebarAppearsTransparent = true
         window.backgroundColor = Palette.corvusNavy
-        // Coordinates follow the fixed-size Midnight Quill window from the top left.
         func place(_ control: NSView, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
             control.frame = NSRect(x: x, y: y, width: w, height: h)
             view.addSubview(control)

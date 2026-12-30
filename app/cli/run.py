@@ -114,7 +114,6 @@ def transcribe(
         raise ValueError("Choose a .txt output.")
     storage.initialize()
     transport = transport or StdlibTransport()
-    # Preserve speakers for later caption export even when the reading copy omits labels.
     settings = speech_settings(diarize=True, lang=lang)
     before = None
 
@@ -141,7 +140,6 @@ def transcribe(
     body = job.reply()
     payload = read_json(body)
     length = json.loads(job.marker.read_bytes())["upload"]["duration"]
-    # Shared timing check; reading TXT uses the CLI segmenter.
     normalize(body, offset, duration)
     text = format_payload(payload, diarize=bool(diarize))
     if credential and credential in text:

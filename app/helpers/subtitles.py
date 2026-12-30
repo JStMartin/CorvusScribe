@@ -94,7 +94,6 @@ def read_local_cues(path, duration):
 def subtitle_files(cues):
     srt, vtt = [], ["WEBVTT"]
     for number, (start, end, body) in enumerate(cues, 1):
-        # Both players need a positive display interval even for a zero-length word.
         begin = stamp(start)
         end_ms = max(round(end * 1000), round(start * 1000) + 1)
         finish = stamp(Decimal(end_ms) / 1000)
@@ -122,7 +121,7 @@ def package(movie, timings, transcript=None, expected_count=None, beside_video=F
     if not movie.exists() and (directory / movie.name).is_file():
         movie = directory / movie.name
     if not transcript.exists() and (directory / transcript.name).is_file():
-        transcript = directory / transcript.name  # Resume a partially packaged job.
+        transcript = directory / transcript.name
     duration = Decimal(probe(movie)["format"]["duration"])
     if timings.suffix.lower() == ".srt":
         if expected_count is not None:
@@ -140,7 +139,6 @@ def package(movie, timings, transcript=None, expected_count=None, beside_video=F
         try:
             cues = build_cues(text, words, duration)
         except ValueError:
-            # A retry can find the already-cleaned TXT. Recover the source from the word export.
             from transcript import render
             original = render(data["text"], words, expected_count)
             if text != reading_copy(original):
@@ -183,7 +181,6 @@ def package(movie, timings, transcript=None, expected_count=None, beside_video=F
         for staged, target in pending:
             move_new(staged, target)
         if dest in old_texts:
-            # Trash a link to the original inode before atomically publishing the clean TXT.
             saved = Path(tmp) / dest.name
             os.link(dest, saved)
             subprocess.run(["/usr/bin/trash", "-s", saved], check=True)
