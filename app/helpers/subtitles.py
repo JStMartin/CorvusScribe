@@ -69,11 +69,15 @@ def build_cues(transcript, words, duration):
 
 def read_local_cues(path, duration):
     """Use MacWhisper's exported SRT segment times directly."""
+    return parse_local_cues(path.read_text(encoding="utf-8-sig"), duration)
+
+
+def parse_local_cues(text, duration):
     def seconds(value):
         hours, minutes, rest = value.replace(",", ".").split(":")
         return 3600 * int(hours) + 60 * int(minutes) + Decimal(rest)
 
-    text = path.read_text(encoding="utf-8-sig").strip()
+    text = text.strip()
     clock = r"\d{2,}:[0-5]\d:[0-5]\d,\d{3}"
     cues = []
     for block in re.split(r"\n[ \t]*\n", text):

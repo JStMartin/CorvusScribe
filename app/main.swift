@@ -88,18 +88,18 @@ final class FilterSwitch: HoverButton {
 }
 
 final class ScribeWindow: NSWindow {
-    weak var fileControl: NSButton?
-    weak var filterControl: NSButton?
+    var controls = [NSButton]()
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, event.keyCode == 48,
-           event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-           let file = fileControl, let filter = filterControl, file.isEnabled, filter.isEnabled {
-            let reverse = event.modifierFlags.contains(.shift)
-            let target = firstResponder === file ? filter :
-                (firstResponder === filter || !reverse ? file : filter)
-            makeFirstResponder(target)
-            return
+           event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+            var available = controls.filter { $0.isEnabled && !$0.isHiddenOrHasHiddenAncestor }
+            if event.modifierFlags.contains(.shift) { available.reverse() }
+            if !available.isEmpty {
+                let index = available.firstIndex { $0 === firstResponder } ?? -1
+                makeFirstResponder(available[(index + 1) % available.count])
+                return
+            }
         }
         super.sendEvent(event)
     }
@@ -132,6 +132,70 @@ final class DropView: NSView {
     }
 }
 
+struct RecordingPreview: Decodable {
+    enum State: String, Decodable {
+        case new, recover, complete, uncertain, conflict, busy, mismatch, damaged, unsupported, unwritable, legacy
+    }
+
+    let state: State
+    let digest: String?
+    let seconds: Int?
+    let credits: Int?
+    let output: String?
+    let missing: [String]?
+
+    var metadata: String {
+        guard let seconds = seconds else { return "Local recording" }
+        let parts = [(seconds / 3600, "hr"), (seconds / 60 % 60, "min"), (seconds % 60, "sec")]
+        let time = parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: " ")
+        return (time.isEmpty ? "Under 1 sec" : time) + " · English"
+    }
+
+    var presentation: (title: String, message: String, button: String, icon: String) {
+        switch state {
+        case .new:
+            let estimate = credits.map { "about \($0) credits" } ?? "credits"
+            return ("New transcription", "Sending audio to ElevenLabs will use \(estimate).", "Transcribe", "icloud.and.arrow.up")
+        case .recover:
+            let action: String
+            if missing == [".txt"], output?.hasSuffix("_Transcript_Verbatim.txt") == true {
+                action = "Generate Verbatim TXT"
+            } else {
+                action = (missing?.count ?? 3) < 3 ? "Restore Missing Files" : "Regenerate Files"
+            }
+            return ("Saved transcription available", "Regenerate files on this Mac. No upload or credits needed.", action, "clock.arrow.circlepath")
+        case .complete:
+            return ("All files are up to date", "The transcript and both caption files match this recording.", "Show in Finder", "checkmark.circle")
+        case .busy:
+            return ("Recording in use", "Another job is processing this recording.", "Check Again", "clock")
+        case .uncertain:
+            return ("Previous submission needs review", "The last upload may have used credits. Corvus won’t retry.", "View Details", "exclamationmark.triangle")
+        case .mismatch:
+            return ("Saved settings differ", "The model, language or speaker settings don’t match.", "View Details", "exclamationmark.triangle")
+        case .conflict:
+            return ("Existing files need review", "Corvus won’t overwrite different files or start a new upload.", "View Details", "exclamationmark.triangle")
+        case .damaged:
+            return ("Recovery data needs review", "Corvus can’t verify the saved response.", "View Details", "exclamationmark.triangle")
+        case .legacy:
+            return ("Older submission found", "Review the original transcription records before continuing.", "View Details", "exclamationmark.triangle")
+        case .unwritable:
+            return ("Can’t save beside this recording", "Check write access to the folder, then try again.", "Check Again", "exclamationmark.triangle")
+        case .unsupported:
+            return ("Can’t check this recording", "Choose a readable local file with one audio track.", "View Details", "exclamationmark.triangle")
+        }
+    }
+
+    var guidance: String {
+        switch state {
+        case .conflict: return "Compare the transcript and captions with your saved copies. To avoid replacing anything, choose an identical copy of the recording in an empty folder."
+        case .unsupported: return "Check that the file is available locally and that ffprobe is installed. Corvus needs one audio track and a known duration."
+        case .mismatch: return "The Mac app uses English and speaker detection. Use the original settings to recover from the saved response."
+        case .legacy: return "Preserve the original recording and its adjacent job folder. Verify the saved records before importing them."
+        default: return "Check ElevenLabs usage before considering another request. Keep the original recording, submission receipt and any saved response."
+        }
+    }
+}
+
 final class Controller: NSObject, NSApplicationDelegate {
     let window = ScribeWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 322),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
@@ -147,13 +211,52 @@ final class Controller: NSObject, NSApplicationDelegate {
     let status = NSTextField(wrappingLabelWithString: "Using \(Controller.providerName) API")
     let outputs = NSTextField(labelWithString: "TXT · SRT · VTT")
     let choose = FileButton()
+    let heading = NSTextField(labelWithString: "")
+    let metadata = NSTextField(labelWithString: "")
+    let summary = NSTextField(labelWithString: "")
+    let explanation = NSTextField(labelWithString: "")
+    let symbol = NSImageView()
+    let another = NSButton(title: "Choose Another…", target: nil, action: nil)
+    var selection: URL?
+    var preview: RecordingPreview?
+    var inspection: Process?
     var working = false
+
+    func setHeading(_ text: String) {
+        heading.attributedStringValue = NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: 27, weight: .bold), .kern: -0.53,
+            .foregroundColor: NSColor(srgbRed: 0.95, green: 0.96, blue: 0.96, alpha: 1)])
+        heading.toolTip = selection?.lastPathComponent
+    }
+
+    func setButton(_ text: String) {
+        choose.title = text
+        choose.attributedTitle = NSAttributedString(string: text, attributes: [
+            .foregroundColor: NSColor.black, .font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
+        choose.setAccessibilityLabel(text)
+        choose.frame = NSRect(x: 32, y: selection == nil ? 117 : 145,
+                              width: selection == nil ? 115 : ceil(choose.attributedTitle.size().width) + 24, height: 27)
+        another.frame.origin.x = choose.frame.maxX + 10
+        choose.needsDisplay = true
+    }
+
+    func resetWindow() {
+        selection = nil
+        preview = nil
+        heading.frame = NSRect(x: 30, y: 70, width: 420, height: 36)
+        setHeading("Drop an audio or video file")
+        setButton("Choose File…")
+        for item in [metadata, summary, explanation, symbol, another] as [NSView] { item.isHidden = true }
+        choose.isEnabled = true
+        clean.isEnabled = true
+        window.makeFirstResponder(window.contentView)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window.title = "Corvus Scribe"
         let view = DropView()
         view.registerForDraggedTypes([.fileURL])
-        view.accept = { [weak self] in self?.start($0) }
+        view.accept = { [weak self] in self?.inspect($0) }
         window.contentView = view
         window.appearance = NSAppearance(named: .darkAqua)
         window.titlebarAppearsTransparent = true
@@ -167,18 +270,25 @@ final class Controller: NSObject, NSApplicationDelegate {
             line.boxType = .separator
             place(line, x, y, width, 1)
         }
-        let title = NSTextField(labelWithString: "")
-        title.attributedStringValue = NSAttributedString(string: "Drop an audio or video file", attributes: [
-            .font: NSFont.systemFont(ofSize: 27, weight: .bold), .kern: -0.53,
-            .foregroundColor: NSColor(srgbRed: 0.95, green: 0.96, blue: 0.96, alpha: 1)])
-        place(title, 30, 70, 420, 36)
-        choose.title = "Choose File…"
+        heading.lineBreakMode = .byTruncatingMiddle
+        place(heading, 30, 70, 420, 36)
         choose.isBordered = false
-        choose.attributedTitle = NSAttributedString(string: choose.title, attributes: [
-            .foregroundColor: NSColor.black, .font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
         choose.target = self
-        choose.action = #selector(pick)
+        choose.action = #selector(performAction)
         place(choose, 32, 117, 115, 27)
+        another.isBordered = false
+        another.target = self
+        another.action = #selector(changeSelection)
+        place(another, 170, 145, 130, 27)
+        place(metadata, 30, 57, 440, 20)
+        place(symbol, 32, 93, 17, 17)
+        place(summary, 53, 90, 414, 22)
+        place(explanation, 30, 114, 452, 21)
+        summary.font = .systemFont(ofSize: 15, weight: .semibold)
+        for field in [metadata, explanation] { field.font = .systemFont(ofSize: 13) }
+        clean.target = self
+        clean.action = #selector(filterChanged)
+        resetWindow()
         rule(32, 208, 696)
         let label = NSTextField(labelWithString: "Filler Filter")
         label.font = .systemFont(ofSize: 15, weight: .semibold)
@@ -205,8 +315,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         window.autorecalculatesKeyViewLoop = false
         choose.focusRingType = .exterior
         clean.focusRingType = .exterior
-        window.fileControl = choose
-        window.filterControl = clean
+        window.controls = [choose, another, clean]
         choose.nextKeyView = clean
         clean.nextKeyView = choose
         window.initialFirstResponder = view
@@ -263,45 +372,141 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
     @objc func pick() {
         let panel = NSOpenPanel()
-        if panel.runModal() == .OK, let url = panel.url { start(url) }
+        if panel.runModal() == .OK, let url = panel.url { inspect(url) }
     }
     func application(_ application: NSApplication, open urls: [URL]) {
-        if urls.count == 1 { start(urls[0]) }
+        guard urls.count == 1 else { return }
+        DispatchQueue.main.async { self.inspect(urls[0]) }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !working }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         window.makeKeyAndOrderFront(nil)
         return true
     }
-    func start(_ url: URL) {
-        guard !working else { NSSound.beep(); return }
-        working = true
-        outputs.isHidden = true
-        status.frame.size.width = 590
-        let arguments = ["file", url.path] + (clean.state == .on ? [] : ["--verbatim"])
-        clean.isEnabled = false
-        choose.isEnabled = false
-        status.stringValue = "Transcribing " + url.lastPathComponent + "…"
+
+    @objc func filterChanged() {
+        (clean as? FilterSwitch)?.slideThumb()
+        if let url = selection { inspect(url) }
+    }
+
+    func cancelInspection() {
+        if let task = inspection, task.isRunning { task.terminate() }
+        inspection = nil
+    }
+
+    @objc func changeSelection() {
+        guard !working else { return }
+        if inspection != nil {
+            cancelInspection()
+            resetWindow()
+        } else {
+            pick()
+        }
+    }
+
+    func present(_ title: String, _ detail: String, _ button: String, _ icon: String) {
+        let warning = icon == "exclamationmark.triangle"
+        symbol.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+        symbol.contentTintColor = warning ? Palette.amberGold : Palette.champagneGold
+        summary.textColor = warning ? Palette.amberGold : .white
+        summary.stringValue = title
+        explanation.stringValue = detail
+        explanation.toolTip = detail
+        setButton(button)
+        another.title = inspection == nil ? "Choose Another…" : "Cancel"
+        another.isEnabled = !working
+        choose.isEnabled = !working && inspection == nil
+        clean.isEnabled = choose.isEnabled
+        for item in [metadata, summary, explanation, symbol, another] as [NSView] { item.isHidden = false }
+        NSAccessibility.post(element: summary, notification: .valueChanged)
+    }
+
+    func run(_ task: Process, _ arguments: [String], completion: @escaping (Bool, Data) -> Void) {
+        task.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/transcribe")
+        task.arguments = arguments + (clean.state == .on ? [] : ["--verbatim"])
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = pipe
+        do {
+            try task.run()
+        } catch {
+            completion(false, Data(error.localizedDescription.utf8))
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async {
-            let process = Process()
-            process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/transcribe")
-            process.arguments = arguments
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = pipe
-            let message: String
-            do {
-                try process.run()
-                let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                process.waitUntilExit()
-                message = process.terminationStatus == 0 ? "Saved transcript and captions beside " + url.lastPathComponent : output.trimmingCharacters(in: .whitespacesAndNewlines)
-            } catch { message = error.localizedDescription }
-            DispatchQueue.main.async {
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            task.waitUntilExit()
+            DispatchQueue.main.async { completion(task.terminationStatus == 0, data) }
+        }
+    }
+
+    func inspect(_ url: URL) {
+        guard !working, url.isFileURL else { NSSound.beep(); return }
+        cancelInspection()
+        let task = Process()
+        inspection = task
+        selection = url
+        preview = nil
+        window.makeFirstResponder(window.contentView)
+        heading.frame = NSRect(x: 30, y: 20, width: 442, height: 36)
+        setHeading(url.lastPathComponent)
+        metadata.stringValue = "Local recording"
+        present("Checking recording…", "Looking for a saved transcription on this Mac.", "Checking…", "magnifyingglass")
+        run(task, ["preview", url.path]) { [weak self] ok, data in
+            guard let self = self, self.inspection === task else { return }
+            self.inspection = nil
+            guard ok, let result = try? JSONDecoder().decode(RecordingPreview.self, from: data) else {
+                self.present("Couldn’t check this recording", "Verify the file and local media tools.", "Try Again", "exclamationmark.triangle")
+                return
+            }
+            self.preview = result
+            self.metadata.stringValue = result.metadata
+            let info = result.presentation
+            self.present(info.title, info.message, info.button, info.icon)
+        }
+    }
+
+    @objc func performAction() {
+        guard !working, inspection == nil else { return }
+        guard let url = selection else { pick(); return }
+        guard let result = preview else { inspect(url); return }
+        switch result.state {
+        case .new, .recover:
+            guard let digest = result.digest else { inspect(url); return }
+            let recovery = result.state == .recover
+            working = true
+            preview = nil
+            window.makeFirstResponder(window.contentView)
+            present(recovery ? "Regenerating files…" : "Transcribing…",
+                    recovery ? "Working locally without an upload." : "Preparing the transcript and captions.",
+                    recovery ? "Regenerating…" : "Transcribing…", "waveform")
+            run(Process(), [recovery ? "recover" : "submit", url.path, "--expected-digest", digest]) { [weak self] ok, data in
+                guard let self = self else { return }
                 self.working = false
-                self.clean.isEnabled = true
-                self.choose.isEnabled = true
-                self.status.toolTip = message
-                self.status.stringValue = message
+                self.inspect(url)
+                if !ok {
+                    let alert = NSAlert()
+                    alert.messageText = "Couldn’t finish processing"
+                    alert.informativeText = String(decoding: data.prefix(500), as: UTF8.self)
+                    alert.beginSheetModal(for: self.window)
+                }
+            }
+        case .complete:
+            if let path = result.output, FileManager.default.fileExists(atPath: path) {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+            } else {
+                inspect(url)
+            }
+        case .busy, .unwritable:
+            inspect(url)
+        default:
+            let alert = NSAlert()
+            alert.messageText = result.presentation.title
+            alert.informativeText = result.presentation.message + "\n\n" + result.guidance
+            alert.addButton(withTitle: "Done")
+            alert.addButton(withTitle: "Check Again")
+            alert.beginSheetModal(for: window) { [weak self] response in
+                if response == .alertSecondButtonReturn { self?.inspect(url) }
             }
         }
     }

@@ -122,3 +122,125 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(self.job.reply(), self.raw)
         self.assertEqual(list((storage.ROOT / "Temporary").iterdir()), [])
         self.assertFalse(storage.legacy_path(self.media).exists())
+
+    def test_preview_no_writes_keys_or_network(self):
+        with patch.object(storage, "ROOT", self.root / "empty"), \
+                patch.object(engine, "curl_send", side_effect=AssertionError), \
+                patch.object(engine, "probe", return_value={"streams": [{"codec_type":"audio"}],
+                                                          "format":{"duration":"2700"}}):
+            result = engine.preview(self.media)
+            self.assertEqual((result["state"], result["credits"]), ("new", 825))
+            self.assertFalse(storage.ROOT.exists())
+            self.assertEqual(result["digest"], self.job.digest)
+
+    def test_preview_recovery_delivery_and_matching_outputs(self):
+        self.job.marker.write_bytes(self.receipt)
+        words = [dict(text=t, start=i/4, end=(i+1)/4, speaker_id="speaker_0")
+                 for i,t in enumerate(["Um,", "uh-huh", "$15.50."])]
+        self.job.save_reply(json.dumps(dict(text="Um, uh-huh $15.50.", words=words)).encode())
+        moved = self.media.rename(self.root / "renamed.mov")
+        result = engine.preview(moved)
+        self.assertEqual(result["state"], "recover")
+        self.assertFalse(self.job.folder.exists())
+        self.assertFalse(Path(result["output"]).exists())
+        txt = engine.transcribe(moved, False, offline=True, expected_digest=result["digest"])
+        self.assertIn("uh-huh $15.50", txt.read_text())
+        self.assertNotIn("Um,", txt.read_text())
+        self.assertEqual(engine.preview(moved)["state"], "complete")
+        self.assertEqual(engine.preview(moved, True)["missing"], [".txt"])
+        captions = [moved.with_suffix(ext) for ext in (".srt", ".vtt")]
+        times = [c.stat().st_mtime_ns for c in captions]
+        verbatim = engine.transcribe(moved, False, verbatim=True, offline=True, expected_digest=result["digest"])
+        for file in [verbatim, *captions]:
+            self.assertIn("[speaker_0] Um, uh-huh $15.50.", file.read_text())
+        self.assertEqual(times, [c.stat().st_mtime_ns for c in captions])
+        self.assertEqual(engine.preview(moved, True)["state"], "complete")
+        captions[0].unlink()
+        self.assertEqual(engine.preview(moved)["missing"], [".srt"])
+        engine.transcribe(moved, False, offline=True, expected_digest=result["digest"])
+        self.assertEqual(engine.preview(moved)["state"], "complete")
+
+    def test_preview_busy_legacy_uncertain_and_damaged(self):
+        with self.job.lock():
+            self.assertEqual(engine.preview(self.media)["state"], "busy")
+        old = storage.legacy_path(self.media)
+        old.mkdir()
+        self.assertEqual(engine.preview(self.media)["state"], "legacy")
+        self.assertEqual(list(old.iterdir()), [])
+        old.rmdir()
+        self.job.marker.write_bytes(self.receipt)
+        self.assertEqual(engine.preview(self.media)["state"], "uncertain")
+        self.job.save_reply(self.raw)
+        self.job.checksum.write_text("corrupt")
+        self.assertEqual(engine.preview(self.media)["state"], "damaged")
+
+    def test_preview_settings_and_output_conflicts(self):
+        srt = self.media.with_suffix(".srt")
+        srt.write_text("my edit")
+        self.assertEqual(engine.preview(self.media)["state"], "conflict")
+        self.job.marker.write_bytes(self.receipt)
+        self.job.save_reply(self.raw)
+        self.assertEqual(engine.preview(self.media)["state"], "conflict")
+        for option in (dict(language_code="spa"),dict(diarize=False),dict(model_id="scribe_v2")):
+            receipt = json.loads(self.receipt)
+            receipt["settings"].update(option)
+            self.job.marker.write_text(json.dumps(receipt))
+            self.assertEqual(engine.preview(self.media)["state"], "mismatch")
+        self.assertEqual(srt.read_text(), "my edit")
+
+    def test_recovery_cannot_fall_back_to_submission(self):
+        self.job.marker.write_bytes(self.receipt)
+        self.job.save_reply(self.raw)
+        result = engine.preview(self.media)
+        self.assertEqual(result["state"], "recover")
+        for p in (self.job.marker, self.job.checksum, self.job.response):
+            p.unlink()
+        with self.assertRaisesRegex(ValueError, "offline recovery"):
+            engine.transcribe(self.media, False, offline=True, expected_digest=result["digest"])
+
+    def test_explicit_submission_rechecks_digest_receipt_and_outputs(self):
+        digest = engine.preview(self.media)["digest"]
+        self.media.write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            engine.transcribe(self.media, False, expected_digest=digest)
+        self.media.write_bytes(b"fixture")
+        with patch.object(engine, "prepare", side_effect=lambda *_: self.media.with_suffix(".vtt").touch()):
+            with self.assertRaisesRegex(ValueError, "need review"):
+                engine.transcribe(self.media, False, expected_digest=digest)
+        self.job.marker.write_bytes(self.receipt)
+        with self.assertRaisesRegex(ValueError, "Uncertain"):
+            engine.transcribe(self.media, False, expected_digest=digest)
+
+    def test_only_explicit_submission_uses_transport(self):
+        with patch.object(engine, "key", return_value="fixture-secret"), patch.object(engine, "prepare"), \
+                patch.object(engine, "curl_send", return_value=self.raw) as send:
+            result = engine.preview(self.media)
+            send.assert_not_called()
+            engine.transcribe(self.media, False, expected_digest=result["digest"])
+            self.assertEqual(engine.preview(self.media)["state"], "complete")
+            engine.transcribe(self.media, False, offline=True, expected_digest=result["digest"])
+            send.assert_called_once()
+
+    def test_preview_rejects_unsupported_media(self):
+        for tracks in ([], [{"codec_type": "audio"}]*2):
+            with patch.object(engine, "probe", return_value={"streams": tracks, "format": {"duration":"1"}}):
+                self.assertEqual(engine.preview(self.media)["state"], "unsupported")
+
+    def test_filter_change_cannot_bypass_existing_transcript_review(self):
+        target = engine.text_target(self.media, False)
+        target.write_text("prior work")
+        self.assertEqual(engine.preview(self.media, True)["state"], "conflict")
+        with self.assertRaisesRegex(ValueError, "need review"):
+            engine.transcribe(self.media, False, verbatim=True, expected_digest=self.job.digest)
+        self.assertEqual(target.read_text(), "prior work")
+
+    def test_unconfirmed_transport_stops_after_first_attempt(self):
+        with patch.object(engine, "key", return_value="fixture-secret"), patch.object(engine, "prepare"), \
+                patch.object(engine, "curl_send", side_effect=TimeoutError) as send:
+            result = engine.preview(self.media)
+            with self.assertRaises(TimeoutError):
+                engine.transcribe(self.media, False, expected_digest=result["digest"])
+            self.assertEqual(engine.preview(self.media)["state"], "uncertain")
+            with self.assertRaisesRegex(ValueError, "Uncertain"):
+                engine.transcribe(self.media, False, expected_digest=result["digest"])
+            send.assert_called_once()

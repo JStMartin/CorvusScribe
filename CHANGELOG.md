@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.3.0 · Visible Recovery
+
+- Preview a recording locally before deciding whether to use transcription credits.
+- Restore missing files or generate the alternate TXT from a compatible response without another upload.
+- Reveal matching outputs in Finder and review incomplete submissions or file conflicts without retrying.
+- Preserve the opening layout, Filler Filter defaults and direct CLI workflow.
+
 ## 1.2.2 · Midnight Quill
 
 - The Mac window uses Corvus Navy. Choose File and the enabled Filler Filter switch use Champagne Gold at rest and Amber Gold on hover.

@@ -4,7 +4,7 @@
 
 Both front ends check `CORVUS_ELEVENLABS_API_KEY`, then `ELEVENLABS_API_KEY`. On macOS, the fallback is a generic Keychain password under service **Corvus Scribe**, account **ElevenLabs**. The app menu can save or replace that entry. Keychain Access can remove it. A shell variable takes precedence only when inherited by the process.
 
-Saving a key does not validate it or send audio. A provider request can incur charges. The desktop app starts work upon file selection. The CLI estimates usage using a fixed rate that may differ from your plan. Neither interface sets a monthly spending cap.
+Saving a key does not validate it or send audio. A provider request can incur charges. The Mac app checks files locally on selection. Click **Transcribe** to authorize a new request. Estimates use a fixed rate that may differ from your plan. Direct CLI jobs do not wait for this window. Neither interface sets a monthly spending cap.
 
 ## Storage and recovery
 
@@ -15,6 +15,7 @@ Saving a key does not validate it or send audio. A provider request can incur ch
 
 Keep the store together when backing up. **Receipts** record submission state, **Recovery** holds compressed provider responses and checksums, and **Jobs** holds locks and render metadata. The store belongs to the local user. It is not scoped to an API key. Switching machines or removing receipts can defeat duplicate protection.
 
+- **Preview** — A busy recording can be checked again. Resolve older records and permission errors before proceeding. A changed recording requires a fresh check.
 - **Already submitted** — A compatible saved response lets both front ends render locally. Use a fresh CLI output name.
 - **Uncertain submission** — Preserve the receipt. Check the provider account for the original request. Avoid retrying while the charge or result is unresolved.
 - **Output conflict** — Inspect and preserve existing files before choosing a new destination. The CLI requires unused TXT and JSON names.

@@ -85,6 +85,18 @@ class Job:
         self.intake.mkdir(parents=True, mode=0o700, exist_ok=True)
         return locked(self.folder / "intake.lock")
 
+    @contextmanager
+    def inspect_lock(self):
+        path = self.folder / "intake.lock"
+        try:
+            handle = path.open("rb")
+        except FileNotFoundError:
+            yield
+        else:
+            with handle:
+                fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                yield
+
     def save_reply(self, raw, timestamp=None):
         publish(self.checksum, hashlib.sha256(raw).hexdigest().encode())
         if not self.response.exists():
@@ -114,10 +126,13 @@ class Job:
             return "uncertain"
         return "unsubmitted"
 
-    def render(self, offset, duration):
+    def rendered_files(self, offset, duration):
         outputs = render(normalize(self.reply(), offset, duration), numbered=True)
-        for name, data in outputs.items():
-            publish(self.intake / name.replace("raw.", "transcript."), data)
+        return {self.intake / name.replace("raw.", "transcript."): data for name, data in outputs.items()}
+
+    def render(self, offset, duration):
+        for target, data in self.rendered_files(offset, duration).items():
+            publish(target, data)
         context = json.dumps(dict(offset=offset, duration=duration), sort_keys=True).encode()
         if not (self.folder / "render.json").exists():
             publish(self.folder / "render.json", context)

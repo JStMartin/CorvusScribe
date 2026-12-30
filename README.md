@@ -13,7 +13,7 @@
   <a href="https://github.com/JStMartin/CorvusScribe/actions/workflows/offline.yml"><img alt="Offline tests" src="https://github.com/JStMartin/CorvusScribe/actions/workflows/offline.yml/badge.svg?branch=main"></a>
 </p>
 
-Drop an interview, lecture or screen recording into the Mac app. Corvus Scribe extracts the audio, sends it to a speech-to-text API and saves a timestamped transcript and two subtitle files beside the recording.
+Drop an interview, lecture or screen recording into the Mac app. Corvus Scribe checks for a saved transcription locally. For a new recording, review the estimated credits and choose **Transcribe** to send audio to a speech-to-text API. The app saves a timestamped transcript and two subtitle files beside the recording.
 
 The Mac app and the command line both request speaker detection and word-level timing. The Mac app uses that data to time captions and label speakers automatically. The CLI also saves the underlying word timings in JSON for use in scripts.
 
@@ -39,7 +39,7 @@ An illustrative interview excerpt shows the difference.
 ## Mac app
 
 <p align="center">
-  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe v1.2.2 on macOS with a navy background, gold Choose File button and Filler Filter enabled">
+  <img src="docs/Midnight-Quill.png" width="760" alt="Corvus Scribe v1.3.0 on macOS with a navy background, gold Choose File button and Filler Filter enabled">
 </p>
 
 Choose File and the enabled Filler Filter switch turn from Champagne Gold to Amber Gold when you move the pointer over them. Moving away restores Champagne Gold.
@@ -51,7 +51,7 @@ Start with a local audio or video file containing **one audio track**. The deskt
 1. Install the Xcode Command Line Tools and FFmpeg with ffprobe. With Homebrew installed, use `brew install ffmpeg`.
 2. Download the Apple Silicon ZIP from [Releases](https://github.com/JStMartin/CorvusScribe/releases) when available, or build from source below.
 3. Open **Corvus Scribe**. Save your ElevenLabs API key in macOS Keychain when prompted. To change it later, choose **ElevenLabs API Key…** in the app menu or press **⌘,**.
-4. Drop a file on the window or click **Choose File…**. Selecting a new recording starts a billable transcription. Use Tab, Shift-Tab and Space to operate the controls from the keyboard.
+4. Drop a file on the window or click **Choose File…**. Review the preview and choose an action. Opening a recording from Finder also shows a preview. Use Tab, Shift-Tab and Space to operate the controls from the keyboard.
 
 For `Interview.mov`, look beside the original for `Interview_Transcript.txt`, `Interview.srt` and `Interview.vtt`. Switching off the filter produces `Interview_Transcript_Verbatim.txt`.
 
@@ -100,13 +100,26 @@ Example CLI output with speaker labels
 
 ## How recovery works
 
-If you lose a subtitle file, drop the same recording into the Mac app again. Corvus checks the file contents and saved settings before deciding whether it needs a new request. For a strict guarantee of no upload, use the CLI’s `--offline` mode.
+<p align="center">
+  <img src="docs/Visible-Recovery.png" width="760" alt="Saved transcription available for a 45-minute example recording. Regenerate Files works offline.">
+</p>
+
+Selecting a file on the Mac checks the local receipt, saved response, settings and requested outputs. Change **Filler Filter** to preview a cleaned or verbatim transcript. No audio is sent during this check.
+
+| Preview | What happens next |
+| --- | --- |
+| New transcription | Review the estimated credits. Only **Transcribe** can start a paid request from the Mac window. |
+| Saved transcription available | **Regenerate Files**, **Restore Missing Files** or **Generate Verbatim TXT** creates the missing outputs locally. Recovery cannot fall back to a paid upload. |
+| All files are up to date | **Show in Finder** reveals the transcript. |
+| Needs review | **View Details** explains uncertain submissions, incompatible settings, damaged records or conflicting files. Existing files stay intact. |
+
+The portable CLI keeps its direct workflow. Use `--offline` for local recovery with fresh output names.
 
 ```mermaid
 flowchart LR
     A[Recording] --> B{Local receipt}
     B -->|Matching response| C[Render locally]
-    B -->|New online job| D[Extract mono AAC]
+    B -->|New job authorized| D[Extract mono AAC]
     D --> E[Speech-to-text API]
     E --> F[Save response]
     F --> C
